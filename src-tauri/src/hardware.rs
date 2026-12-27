@@ -34,7 +34,7 @@ pub async fn cek_hardware() -> HardwareInfo {
             .first()
             .map(|c| c.brand().trim().to_string())
             .unwrap_or_else(|| "Tidak diketahui".into()),
-        core_fisik: System::physical_core_count().unwrap_or(0),
+        core_fisik: sys.physical_core_count().unwrap_or(0),
         thread: sys.cpus().len(),
         ram_total_gb: ke_gb(sys.total_memory()),
         ram_kosong_gb: ke_gb(sys.available_memory()),
