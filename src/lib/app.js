@@ -11,6 +11,12 @@ let terpasang = [];
 let berjalan = null; // nama file model yang sedang aktif
 let sibuk = false;
 
+// Pilihan GPU disimpan di perangkat. Bawaannya CPU.
+let pakaiGpu = false;
+try {
+  pakaiGpu = localStorage.getItem("orcheflow-gpu") === "ya";
+} catch {}
+
 const status = (teks) => ($("status").textContent = teks);
 
 function buat(tag, teks = "", kelas = "") {
@@ -39,6 +45,28 @@ function baris(judul, keterangan, ...aksi) {
   grup.append(...aksi);
   li.append(info, grup);
   return li;
+}
+
+// "Microsoft Basic Display Adapter" hanyalah driver cadangan, bukan GPU yang bisa dipakai.
+function siapkanGpu() {
+  const daftar = rekomendasi.hardware.gpu.filter((nama) => !/basic (display|render)/i.test(nama));
+  const kotak = $("pakai-gpu");
+  if (!daftar.length) pakaiGpu = false;
+  kotak.disabled = !daftar.length || sibuk;
+  kotak.checked = pakaiGpu;
+
+  const lemah = daftar.length && daftar.every((nama) => /intel.*(uhd|hd) graphics/i.test(nama));
+  $("ket-gpu").textContent = !daftar.length
+    ? "GPU tidak terdeteksi. Model berjalan di CPU."
+    : `Terdeteksi: ${daftar.join(", ")}.${lemah ? " GPU bawaan ini mungkin tidak lebih cepat daripada CPU." : ""}`;
+
+  kotak.onchange = () => {
+    pakaiGpu = kotak.checked;
+    try {
+      localStorage.setItem("orcheflow-gpu", pakaiGpu ? "ya" : "tidak");
+    } catch {}
+    if (berjalan) status("Jalankan ulang model untuk menerapkan pilihan GPU.");
+  };
 }
 
 function tampilkanPerangkat() {
@@ -142,6 +170,7 @@ function tampilkanModel() {
   );
 
   $("btn-impor").disabled = sibuk;
+  $("pakai-gpu").disabled = sibuk || !rekomendasi.hardware.gpu.some((n) => !/basic (display|render)/i.test(n));
 }
 
 // Jalankan satu pekerjaan, kunci tombol selama proses, lalu segarkan daftar.
@@ -178,13 +207,13 @@ const unduh = (model) =>
 const jalankan = (namaFile) =>
   kerjakan("Memuat model…", async () => {
     berjalan = null;
-    await invoke("jalankan_model", { namaFile });
+    await invoke("jalankan_model", { namaFile, gpu: pakaiGpu });
     berjalan = namaFile;
     status("Menguji kecepatan…");
     const kecepatan = await invoke("uji_kecepatan");
     // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
     const saran = kecepatan < 5 ? ". Terasa lambat, coba model yang lebih kecil" : "";
-    return `Model berjalan: ${kecepatan.toFixed(1)} token/detik${saran}`;
+    return `Model berjalan di ${pakaiGpu ? "GPU" : "CPU"}: ${kecepatan.toFixed(1)} token/detik${saran}`;
   });
 
 const hentikan = () =>
@@ -252,6 +281,7 @@ async function mulai() {
       invoke("daftar_model"),
     ]);
     tampilkanPerangkat();
+    siapkanGpu();
     tampilkanModel();
     $("btn-impor").addEventListener("click", () => impor().catch((e) => status(String(e))));
     status("Siap");
