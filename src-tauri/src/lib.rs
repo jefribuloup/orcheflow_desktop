@@ -22,6 +22,8 @@ pub fn run() {
             runtime::jalankan_model,
             runtime::hentikan_model,
             runtime::uji_kecepatan,
+            runtime::kirim_pesan,
+            runtime::hentikan_jawaban,
         ])
         .build(tauri::generate_context!())
         .expect("gagal menjalankan OrcheFlow Desktop")
