@@ -6,12 +6,21 @@
   <title>OrcheFlow Desktop</title>
   <link rel="stylesheet" href="assets/app.css">
   <script type="module" src="lib/app.js"></script>
+  <script type="module" src="lib/cloud.js"></script>
   <script type="module" src="lib/chat.js"></script>
+  <style>
+    #tab-cloud:checked ~ .app label[for="tab-cloud"] { background: var(--aksen-lembut); color: var(--aksen); font-weight: 600; }
+    #tab-cloud:focus-visible ~ .app label[for="tab-cloud"] { outline: 2px solid var(--aksen); }
+    #tab-cloud:checked ~ .app .v-cloud { display: block; }
+    .isian { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--garis); background: var(--panel); color: var(--teks); }
+    #daftar-cloud { display: grid; gap: 8px; margin-top: 12px; }
+  </style>
 </head>
 <body>
   <!-- Pilihan halaman, diatur sepenuhnya lewat CSS. -->
   <input type="radio" name="tab" id="tab-model" class="sr-only" checked>
   <input type="radio" name="tab" id="tab-chat" class="sr-only">
+  <input type="radio" name="tab" id="tab-cloud" class="sr-only">
   <input type="radio" name="tab" id="tab-perangkat" class="sr-only">
 
   <div class="app">
@@ -19,6 +28,7 @@
       <h1 class="merek">OrcheFlow</h1>
       <label for="tab-chat" class="menu">Obrolan</label>
       <label for="tab-model" class="menu">Model</label>
+      <label for="tab-cloud" class="menu">Cloud</label>
       <label for="tab-perangkat" class="menu">Perangkat</label>
       <p id="status" role="status" aria-live="polite">Memeriksa perangkat…</p>
     </aside>
@@ -47,7 +57,8 @@
           <h2 id="judul-chat">Obrolan</h2>
           <button id="btn-baru" type="button" class="tombol">Obrolan baru</button>
         </div>
-        <p class="catatan">Jalankan satu model terlebih dulu di menu Model. Jawaban AI bisa keliru, periksa kembali.</p>
+        <p class="catatan">Jalankan model di menu Model, atau pilih model di menu Cloud. Jawaban AI bisa keliru, periksa kembali.</p>
+        <p id="model-aktif" class="catatan font-semibold">Sumber jawaban: model di perangkat</p>
 
         <ul id="daftar-chat" aria-live="polite"></ul>
         <p id="status-chat" role="status"></p>
@@ -58,6 +69,33 @@
           <button id="btn-stop" type="button" class="tombol" hidden>Berhenti</button>
           <button id="btn-kirim" type="submit" class="tombol">Kirim</button>
         </form>
+      </section>
+
+      <section class="halaman v-cloud" aria-labelledby="judul-cloud">
+        <div class="kepala">
+          <h2 id="judul-cloud">Model cloud</h2>
+          <button id="btn-pakai-lokal" type="button" class="tombol" disabled>Pakai model perangkat</button>
+        </div>
+        <p class="catatan mt-1">Tanpa unduh dan tidak terbatas RAM. Isi obrolan dikirim ke penyedia, dan sebagian model berbayar.</p>
+
+        <form id="form-cloud" class="mt-4 grid gap-3">
+          <label>Penyedia
+            <select id="cloud-penyedia" class="isian mt-1">
+              <option value="openrouter">OpenRouter</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="nvidia">NVIDIA (hanya uji coba)</option>
+            </select>
+          </label>
+          <label>API key
+            <input id="cloud-kunci" type="password" class="isian mt-1" autocomplete="off" required placeholder="Tidak disimpan setelah aplikasi ditutup">
+          </label>
+          <div><button id="btn-muat-cloud" type="submit" class="tombol">Muat model</button></div>
+        </form>
+
+        <p id="cloud-status" role="status" class="catatan mt-3"></p>
+        <label class="sr-only" for="cloud-cari">Cari model</label>
+        <input id="cloud-cari" type="search" class="isian mt-2" placeholder="Cari model…" hidden>
+        <ul id="daftar-cloud"></ul>
       </section>
 
       <section class="halaman v-perangkat" aria-labelledby="judul-perangkat">
