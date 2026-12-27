@@ -1,36 +1,77 @@
-// OrcheFlow Desktop: inisialisasi aplikasi Tauri.
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OrcheFlow Desktop</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <script type="module" src="lib/app.js"></script>
+  <script type="module" src="lib/chat.js"></script>
+</head>
+<body>
+  <!-- Pilihan halaman, diatur sepenuhnya lewat CSS. -->
+  <input type="radio" name="tab" id="tab-model" class="sr-only" checked>
+  <input type="radio" name="tab" id="tab-chat" class="sr-only">
+  <input type="radio" name="tab" id="tab-perangkat" class="sr-only">
 
-mod hardware;
-mod models;
-mod recommend;
-mod runtime;
+  <div class="app">
+    <aside class="sisi">
+      <h1 class="merek">OrcheFlow</h1>
+      <label for="tab-chat" class="menu">Obrolan</label>
+      <label for="tab-model" class="menu">Model</label>
+      <label for="tab-perangkat" class="menu">Perangkat</label>
+      <p id="status" role="status" aria-live="polite">Memeriksa perangkat…</p>
+    </aside>
 
-use tauri::{Manager, RunEvent};
+    <main class="isi">
+      <section class="halaman v-model" aria-labelledby="judul-rekomendasi">
+        <h2 id="judul-rekomendasi">Model untuk perangkat Anda</h2>
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .manage(runtime::Runtime::default())
-        .invoke_handler(tauri::generate_handler![
-            hardware::cek_hardware,
-            recommend::rekomendasi_model,
-            models::daftar_model,
-            models::unduh_model,
-            models::impor_model,
-            models::hapus_model,
-            runtime::jalankan_model,
-            runtime::hentikan_model,
-            runtime::uji_kecepatan,
-            runtime::kirim_pesan,
-            runtime::hentikan_jawaban,
-        ])
-        .build(tauri::generate_context!())
-        .expect("gagal menjalankan OrcheFlow Desktop")
-        .run(|app, event| {
-            // Matikan llama-server saat aplikasi ditutup.
-            if let RunEvent::Exit = event {
-                app.state::<runtime::Runtime>().matikan();
-            }
-        });
-}
+        <div id="progres" hidden>
+          <p id="progres-teks" class="text-sm"></p>
+          <progress id="progres-bar" max="100" aria-label="Progres unduhan"></progress>
+        </div>
+
+        <div class="kepala mt-7 mb-3">
+          <h3 style="margin: 0">Model terpasang</h3>
+          <button id="btn-impor" type="button" class="tombol">Impor dari file</button>
+        </div>
+        <ul id="model-terpasang"></ul>
+
+        <h3>Katalog</h3>
+        <ul id="daftar-model"></ul>
+      </section>
+
+      <section id="bagian-chat" class="halaman v-chat" aria-labelledby="judul-chat">
+        <div class="kepala">
+          <h2 id="judul-chat">Obrolan</h2>
+          <button id="btn-baru" type="button" class="tombol">Obrolan baru</button>
+        </div>
+        <p class="catatan">Jalankan satu model terlebih dulu di menu Model. Jawaban AI bisa keliru, periksa kembali.</p>
+
+        <ul id="daftar-chat" aria-live="polite"></ul>
+        <p id="status-chat" role="status"></p>
+
+        <form id="form-chat">
+          <label for="input-chat" class="sr-only">Pesan</label>
+          <textarea id="input-chat" rows="2" required placeholder="Tulis pesan, Enter untuk kirim"></textarea>
+          <button id="btn-stop" type="button" class="tombol" hidden>Berhenti</button>
+          <button id="btn-kirim" type="submit" class="tombol">Kirim</button>
+        </form>
+      </section>
+
+      <section class="halaman v-perangkat" aria-labelledby="judul-perangkat">
+        <h2 id="judul-perangkat">Perangkat Anda</h2>
+        <ol id="tangga-kelas">
+          <li data-kelas="lite" class="anak-tangga h-12">Lite</li>
+          <li data-kelas="standar" class="anak-tangga h-16">Standar</li>
+          <li data-kelas="menengah" class="anak-tangga h-20">Menengah</li>
+          <li data-kelas="pro" class="anak-tangga h-24">Pro</li>
+        </ol>
+        <dl id="info-hardware"></dl>
+        <p id="fitur"></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
