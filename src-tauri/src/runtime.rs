@@ -76,6 +76,7 @@ pub async fn jalankan_model(
     app: AppHandle,
     runtime: State<'_, Runtime>,
     nama_file: String,
+    gpu: Option<bool>,
 ) -> Result<String, String> {
     let model = path_model(&app, &nama_file)?;
     if !model.exists() {
@@ -107,6 +108,14 @@ pub async fn jalankan_model(
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
+    // GPU: pindahkan semua lapisan ke GPU. CPU: jangan sentuh GPU sama sekali.
+    let pakai_gpu = gpu.unwrap_or(false);
+    if pakai_gpu {
+        perintah.args(["-ngl", "99"]);
+    } else {
+        perintah.args(["--device", "none", "-ngl", "0"]);
+    }
+
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -125,7 +134,13 @@ pub async fn jalankan_model(
     // Tunggu model selesai dimuat, maksimal 3 menit.
     let klien = reqwest::Client::new();
     for _ in 0..360 {
-        runtime.cek_hidup(&url)?;
+        if let Err(pesan) = runtime.cek_hidup(&url) {
+            return Err(if pakai_gpu {
+                format!("{pesan} Coba matikan pilihan GPU.")
+            } else {
+                pesan
+            });
+        }
         let siap = klien
             .get(format!("{url}/health"))
             .timeout(Duration::from_secs(2))
