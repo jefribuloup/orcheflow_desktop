@@ -1,5 +1,6 @@
 // OrcheFlow Desktop: inisialisasi aplikasi Tauri.
 
+mod cloud;
 mod hardware;
 mod models;
 mod recommend;
@@ -24,6 +25,9 @@ pub fn run() {
             runtime::uji_kecepatan,
             runtime::kirim_pesan,
             runtime::hentikan_jawaban,
+            cloud::daftar_model_cloud,
+            cloud::kirim_pesan_cloud,
+            cloud::hentikan_jawaban_cloud,
         ])
         .build(tauri::generate_context!())
         .expect("gagal menjalankan OrcheFlow Desktop")
