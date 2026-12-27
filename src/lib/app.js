@@ -1,0 +1,202 @@
+// Logika antarmuka OrcheFlow Desktop.
+
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const { open } = window.__TAURI__.dialog;
+
+const $ = (id) => document.getElementById(id);
+
+let rekomendasi = null;
+let terpasang = [];
+let berjalan = null; // nama file model yang sedang aktif
+let sibuk = false;
+
+const status = (teks) => ($("status").textContent = teks);
+
+function buat(tag, teks = "", kelas = "") {
+  const el = document.createElement(tag);
+  el.textContent = teks;
+  el.className = kelas;
+  return el;
+}
+
+function tombol(teks, aksi) {
+  const el = buat("button", teks, "tombol");
+  el.type = "button";
+  el.disabled = sibuk;
+  el.addEventListener("click", () => aksi(el));
+  return el;
+}
+
+function baris(judul, keterangan, ...aksi) {
+  const li = buat("li", "", "flex items-center justify-between gap-4 py-3");
+  const info = buat("div", "", "min-w-0");
+  info.append(
+    buat("p", judul, "font-medium break-words"),
+    buat("p", keterangan, "text-sm opacity-70"),
+  );
+  const grup = buat("div", "", "flex shrink-0 gap-2");
+  grup.append(...aksi);
+  li.append(info, grup);
+  return li;
+}
+
+function tampilkanPerangkat() {
+  const hw = rekomendasi.hardware;
+
+  for (const li of $("tangga-kelas").children) {
+    li.setAttribute("aria-current", li.dataset.kelas === rekomendasi.kelas);
+  }
+
+  const data = [
+    ["Prosesor", `${hw.cpu} (${hw.core_fisik} core, ${hw.thread} thread)`],
+    ["RAM", `${hw.ram_total_gb} GB, kosong ${hw.ram_kosong_gb} GB`],
+    ["GPU", hw.gpu.join(", ") || "Tidak terdeteksi"],
+    ["Sisa disk", hw.disk_kosong_gb === null ? "Tidak terdeteksi" : `${hw.disk_kosong_gb} GB`],
+  ];
+  $("info-hardware").replaceChildren(
+    ...data.flatMap(([nama, nilai]) => [buat("dt", nama, "opacity-70"), buat("dd", nilai)]),
+  );
+  $("fitur").textContent = `Fitur offline: ${rekomendasi.fitur.join(", ")}.`;
+}
+
+function tampilkanModel() {
+  const nama = terpasang.map((m) => m.nama_file);
+
+  const saran = rekomendasi.model.map((m) => {
+    const ada = nama.includes(`${m.id}.gguf`);
+    const btn = tombol(ada ? "Terpasang" : "Unduh", () => unduh(m));
+    btn.disabled ||= ada || !m.disk_cukup;
+    const catatan = !ada && !m.disk_cukup ? " — ruang disk tidak cukup" : "";
+    return baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}${catatan}`, btn);
+  });
+  $("daftar-model").replaceChildren(
+    ...(saran.length ? saran : [buat("li", "Belum ada model yang cocok. Anda bisa mengimpor file GGUF.", "py-3")]),
+  );
+
+  const milik = terpasang.map((m) => {
+    const aktif = berjalan === m.nama_file;
+    return baris(
+      m.nama_file,
+      `${(m.ukuran_byte / 1024 ** 3).toFixed(2)} GB${aktif ? ", sedang berjalan" : ""}`,
+      tombol(aktif ? "Hentikan" : "Jalankan", () => (aktif ? hentikan() : jalankan(m.nama_file))),
+      tombol("Hapus", (el) => hapus(el, m.nama_file)),
+    );
+  });
+  $("model-terpasang").replaceChildren(
+    ...(milik.length ? milik : [buat("li", "Belum ada model. Unduh atau impor satu model.", "py-3")]),
+  );
+
+  $("btn-impor").disabled = sibuk;
+}
+
+// Jalankan satu pekerjaan, kunci tombol selama proses, lalu segarkan daftar.
+async function kerjakan(pesan, tugas) {
+  if (sibuk) return;
+  sibuk = true;
+  status(pesan);
+  tampilkanModel();
+  try {
+    status((await tugas()) ?? "Siap");
+  } catch (e) {
+    status(String(e));
+  } finally {
+    sibuk = false;
+    $("progres").hidden = true;
+    try {
+      terpasang = await invoke("daftar_model");
+    } catch (e) {
+      status(String(e));
+    }
+    tampilkanModel();
+  }
+}
+
+const unduh = (model) =>
+  kerjakan(`Mengunduh ${model.nama}…`, async () => {
+    $("progres-bar").removeAttribute("value");
+    $("progres-teks").textContent = "Menghubungi server…";
+    $("progres").hidden = false;
+    await invoke("unduh_model", { id: model.id });
+    return `${model.nama} selesai diunduh`;
+  });
+
+const jalankan = (namaFile) =>
+  kerjakan("Memuat model…", async () => {
+    berjalan = null;
+    await invoke("jalankan_model", { namaFile });
+    berjalan = namaFile;
+    status("Menguji kecepatan…");
+    const kecepatan = await invoke("uji_kecepatan");
+    // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
+    const saran = kecepatan < 5 ? ". Terasa lambat, coba model yang lebih kecil" : "";
+    return `Model berjalan: ${kecepatan.toFixed(1)} token/detik${saran}`;
+  });
+
+const hentikan = () =>
+  kerjakan("Menghentikan model…", async () => {
+    await invoke("hentikan_model");
+    berjalan = null;
+    return "Model dihentikan";
+  });
+
+// Klik pertama meminta konfirmasi, klik kedua menghapus.
+function hapus(el, namaFile) {
+  if (el.dataset.yakin !== "ya") {
+    el.dataset.yakin = "ya";
+    el.textContent = "Yakin hapus?";
+    setTimeout(() => {
+      el.dataset.yakin = "";
+      el.textContent = "Hapus";
+    }, 4000);
+    return;
+  }
+  kerjakan("Menghapus model…", async () => {
+    if (berjalan === namaFile) {
+      await invoke("hentikan_model");
+      berjalan = null;
+    }
+    await invoke("hapus_model", { namaFile });
+    return "Model dihapus";
+  });
+}
+
+async function impor() {
+  const sumber = await open({
+    multiple: false,
+    filters: [{ name: "Model GGUF", extensions: ["gguf"] }],
+  });
+  if (!sumber) return;
+  await kerjakan("Mengimpor model…", async () => {
+    await invoke("impor_model", { sumber });
+    return "Model diimpor";
+  });
+}
+
+async function mulai() {
+  try {
+    await listen("progres-unduh", ({ payload }) => {
+      const { diterima, total } = payload;
+      const mb = (diterima / 1024 ** 2).toFixed(0);
+      if (total) {
+        const persen = (diterima / total) * 100;
+        $("progres-bar").value = persen;
+        $("progres-teks").textContent = `${persen.toFixed(0)}% (${mb} MB)`;
+      } else {
+        $("progres-teks").textContent = `${mb} MB diunduh`;
+      }
+    });
+    [rekomendasi, terpasang] = await Promise.all([
+      invoke("rekomendasi_model"),
+      invoke("daftar_model"),
+    ]);
+    tampilkanPerangkat();
+    tampilkanModel();
+    $("btn-impor").addEventListener("click", () => impor().catch((e) => status(String(e))));
+    status("Siap");
+  } catch (e) {
+    status(`Gagal memuat: ${e}`);
+  }
+}
+
+mulai();
