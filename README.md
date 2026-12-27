@@ -126,3 +126,5 @@ Model disimpan di folder data aplikasi pada komputer pengguna.
 - [ ] Ringkasan dokumen dan OCR
 - [ ] Transkripsi audio
 - [ ] Mode online untuk fitur berat
+
+© 2026 LONTARA ACCA SYSTEMS. All rights reserved
