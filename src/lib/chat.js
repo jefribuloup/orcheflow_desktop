@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 
 // Konteks model hanya 2048 token, jadi riwayat yang dikirim dibatasi.
 const BATAS_HURUF = 3000;
+const BATAS_HURUF_CLOUD = 20000; // Model cloud punya konteks lebih besar.
 const SISTEM = {
   role: "system",
   content: "Anda asisten OrcheFlow. Jawab singkat dan jelas dalam bahasa pengguna. Balas sapaan dengan satu kalimat.",
@@ -86,12 +87,12 @@ function gulirKeBawah() {
 }
 
 // Ambil pesan terbaru yang masih muat. Pesan terakhir selalu ikut.
-function riwayatRingkas() {
+function riwayatRingkas(batas) {
   const hasil = [];
   let total = 0;
   for (let i = riwayat.length - 1; i >= 0; i--) {
     total += riwayat[i].content.length;
-    if (total > BATAS_HURUF && hasil.length) break;
+    if (total > batas && hasil.length) break;
     hasil.unshift(riwayat[i]);
   }
   // Percakapan yang dikirim harus diawali pesan pengguna.
@@ -100,6 +101,8 @@ function riwayatRingkas() {
 }
 
 function setSibuk(sibuk) {
+  // cloud.js membaca tanda ini agar sumber tidak diganti saat model menjawab.
+  window.sedangMenjawab = sibuk;
   $("btn-kirim").disabled = sibuk;
   $("btn-baru").disabled = sibuk;
   $("btn-stop").hidden = !sibuk;
@@ -108,8 +111,11 @@ function setSibuk(sibuk) {
 async function kirim() {
   const teks = $("input-chat").value.trim();
   if (!teks || jawaban) return;
-  if (teks.length > BATAS_HURUF) {
-    status(`Pesan terlalu panjang. Maksimal ${BATAS_HURUF} huruf.`);
+  // Diisi oleh cloud.js saat pengguna memilih model cloud.
+  const cloud = window.modelCloud;
+  const batas = cloud ? BATAS_HURUF_CLOUD : BATAS_HURUF;
+  if (teks.length > batas) {
+    status(`Pesan terlalu panjang. Maksimal ${batas} huruf.`);
     return;
   }
 
@@ -122,7 +128,11 @@ async function kirim() {
 
   let galat = "";
   try {
-    await invoke("kirim_pesan", { pesan: riwayatRingkas() });
+    if (cloud) {
+      await invoke("kirim_pesan_cloud", { ...cloud, pesan: riwayatRingkas(batas) });
+    } else {
+      await invoke("kirim_pesan", { pesan: riwayatRingkas(batas) });
+    }
   } catch (e) {
     galat = String(e);
   }
@@ -166,14 +176,18 @@ async function mulai() {
 
   $("btn-stop").addEventListener("click", () => {
     status("Menghentikan…");
-    invoke("hentikan_jawaban").catch((e) => status(String(e)));
+    invoke(window.modelCloud ? "hentikan_jawaban_cloud" : "hentikan_jawaban").catch((e) => status(String(e)));
   });
 
-  $("btn-baru").addEventListener("click", () => {
+  const kosongkan = () => {
     riwayat = [];
     $("daftar-chat").replaceChildren();
     status("");
-  });
+  };
+  $("btn-baru").addEventListener("click", kosongkan);
+
+  // Ganti sumber model = obrolan baru, agar obrolan lokal tidak ikut terkirim ke cloud.
+  window.addEventListener("sumber-berubah", kosongkan);
 }
 
 mulai().catch((e) => status(`Obrolan gagal dimuat: ${e}`));
