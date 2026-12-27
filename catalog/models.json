@@ -1,0 +1,38 @@
+[
+  {
+    "id": "lfm3-1.7b-q4km",
+    "nama": "LFM3 1.7B (Q4_K_M)",
+    "kelas": ["lite", "standar"],
+    "ukuran_gb": 1.1,
+    "ram_min_gb": 4,
+    "lisensi": "LFM Open License v1.0",
+    "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf"
+  },
+  {
+    "id": "gemma-4-e2b-it-q4km",
+    "nama": "Gemma 4 E2B (Q4_K_M)",
+    "kelas": ["standar"],
+    "ukuran_gb": 3.43,
+    "ram_min_gb": 7.5,
+    "lisensi": "Apache 2.0",
+    "url": "https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf"
+  },
+  {
+    "id": "qwen3.5-4b-q4km",
+    "nama": "Qwen3.5 4B (Q4_K_M)",
+    "kelas": ["standar", "menengah"],
+    "ukuran_gb": 2.71,
+    "ram_min_gb": 7.5,
+    "lisensi": "Apache 2.0",
+    "url": "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+  },
+  {
+    "id": "qwen3.5-9b-q4km",
+    "nama": "Qwen3.5 9B (Q4_K_M)",
+    "kelas": ["menengah", "pro"],
+    "ukuran_gb": 5.63,
+    "ram_min_gb": 15,
+    "lisensi": "Apache 2.0",
+    "url": "https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf"
+  }
+]
