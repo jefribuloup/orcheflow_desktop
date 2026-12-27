@@ -4,13 +4,18 @@
 
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::models::path_model;
+
+// Penanda saat pengguna menekan tombol berhenti.
+static BATALKAN: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
 pub struct Runtime(Mutex<Option<Server>>);
@@ -98,7 +103,7 @@ pub async fn jalankan_model(
         .arg("-m")
         .arg(model)
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-        .args(["-c", "4096"])
+        .args(["-c", "2048"])
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
@@ -162,4 +167,64 @@ pub async fn uji_kecepatan(runtime: State<'_, Runtime>) -> Result<f64, String> {
     hasil["timings"]["predicted_per_second"]
         .as_f64()
         .ok_or_else(|| "Data kecepatan tidak tersedia".into())
+}
+
+/// Kirim riwayat percakapan ke model. Jawaban dikirim bertahap
+/// ke antarmuka lewat event "potongan-chat".
+#[tauri::command]
+pub async fn kirim_pesan(
+    app: AppHandle,
+    runtime: State<'_, Runtime>,
+    pesan: Vec<Value>,
+) -> Result<(), String> {
+    let url = runtime.url()?;
+    BATALKAN.store(false, Ordering::SeqCst);
+
+    let respons = reqwest::Client::new()
+        .post(format!("{url}/v1/chat/completions"))
+        .json(&json!({
+            "messages": pesan,
+            "stream": true,
+            "max_tokens": 256,
+            "temperature": 0.7,
+            "chat_template_kwargs": { "enable_thinking": false }
+        }))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| format!("Pesan gagal dikirim: {e}"))?;
+
+    // Data dikumpulkan sebagai byte agar karakter UTF-8 tidak terpotong.
+    let mut aliran = respons.bytes_stream();
+    let mut penampung: Vec<u8> = Vec::new();
+
+    while let Some(potongan) = aliran.next().await {
+        if BATALKAN.load(Ordering::SeqCst) {
+            break;
+        }
+        penampung.extend_from_slice(&potongan.map_err(|e| e.to_string())?);
+
+        while let Some(akhir) = penampung.iter().position(|&b| b == b'\n') {
+            let baris: Vec<u8> = penampung.drain(..=akhir).collect();
+            let baris = String::from_utf8_lossy(&baris);
+            let Some(data) = baris.trim().strip_prefix("data: ") else {
+                continue;
+            };
+            if data == "[DONE]" {
+                return Ok(());
+            }
+            let Ok(nilai) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
+            if let Some(teks) = nilai["choices"][0]["delta"]["content"].as_str() {
+                app.emit("potongan-chat", teks).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn hentikan_jawaban() {
+    BATALKAN.store(true, Ordering::SeqCst);
 }
