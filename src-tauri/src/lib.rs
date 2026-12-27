@@ -1,9 +1,34 @@
 // OrcheFlow Desktop: inisialisasi aplikasi Tauri.
-// Modul (hardware, recommend, models, runtime) didaftarkan setelah filenya dibuat.
+
+mod hardware;
+mod models;
+mod recommend;
+mod runtime;
+
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("gagal menjalankan OrcheFlow Desktop");
+        .plugin(tauri_plugin_dialog::init())
+        .manage(runtime::Runtime::default())
+        .invoke_handler(tauri::generate_handler![
+            hardware::cek_hardware,
+            recommend::rekomendasi_model,
+            models::daftar_model,
+            models::unduh_model,
+            models::impor_model,
+            models::hapus_model,
+            runtime::jalankan_model,
+            runtime::hentikan_model,
+            runtime::uji_kecepatan,
+        ])
+        .build(tauri::generate_context!())
+        .expect("gagal menjalankan OrcheFlow Desktop")
+        .run(|app, event| {
+            // Matikan llama-server saat aplikasi ditutup.
+            if let RunEvent::Exit = event {
+                app.state::<runtime::Runtime>().matikan();
+            }
+        });
 }
