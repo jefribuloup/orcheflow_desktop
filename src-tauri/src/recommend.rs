@@ -27,11 +27,22 @@ pub struct Model {
     pub url: String,
 }
 
+// Urutan varian menentukan urutan tampil.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Disarankan,
+    Lambat,
+    TidakCocok,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ModelRekomendasi {
     #[serde(flatten)]
     pub model: Model,
     pub disk_cukup: bool,
+    pub status: Status,
+    pub alasan: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -69,6 +80,45 @@ fn fitur_offline(kelas: Kelas) -> Vec<&'static str> {
     }
 }
 
+// Cocokkan satu model dengan spesifikasi perangkat.
+fn nilai_model(model: &Model, hw: &HardwareInfo, disk_cukup: bool) -> (Status, String) {
+    if hw.ram_total_gb < model.ram_min_gb {
+        return (
+            Status::TidakCocok,
+            format!(
+                "Butuh RAM {} GB, perangkat ini {} GB.",
+                model.ram_min_gb, hw.ram_total_gb
+            ),
+        );
+    }
+    if !disk_cukup {
+        return (
+            Status::TidakCocok,
+            format!("Butuh ruang disk sekitar {:.1} GB.", model.ukuran_gb + 1.0),
+        );
+    }
+
+    // Perkiraan: ukuran model ditambah 0,5 GB untuk menjalankannya.
+    let butuh_ram = model.ukuran_gb + 0.5;
+    if hw.ram_kosong_gb < butuh_ram {
+        return (
+            Status::Lambat,
+            format!(
+                "Tutup aplikasi lain. RAM kosong {} GB, perlu sekitar {:.1} GB.",
+                hw.ram_kosong_gb, butuh_ram
+            ),
+        );
+    }
+    if hw.vram_gb.is_none() && hw.core_fisik > 0 && hw.core_fisik <= 2 && model.ukuran_gb > 1.0 {
+        return (
+            Status::Lambat,
+            format!("Prosesor hanya {} core.", hw.core_fisik),
+        );
+    }
+
+    (Status::Disarankan, "Sesuai dengan perangkat ini.".into())
+}
+
 #[tauri::command]
 pub async fn rekomendasi_model() -> Result<Rekomendasi, String> {
     let hardware = cek_hardware().await;
@@ -77,17 +127,26 @@ pub async fn rekomendasi_model() -> Result<Rekomendasi, String> {
     let katalog: Vec<Model> =
         serde_json::from_str(KATALOG).map_err(|e| format!("Katalog model rusak: {e}"))?;
 
-    let model = katalog
+    // Semua model dikirim ke antarmuka, lengkap dengan status dan alasannya.
+    let mut model: Vec<ModelRekomendasi> = katalog
         .into_iter()
-        .filter(|m| m.kelas.contains(&kelas) && hardware.ram_total_gb >= m.ram_min_gb)
         .map(|model| {
             // Jika sisa disk tidak terdeteksi, jangan blokir pengguna.
             let disk_cukup = hardware
                 .disk_kosong_gb
                 .map_or(true, |sisa| sisa >= model.ukuran_gb + 1.0);
-            ModelRekomendasi { model, disk_cukup }
+            let (status, alasan) = nilai_model(&model, &hardware, disk_cukup);
+            ModelRekomendasi {
+                model,
+                disk_cukup,
+                status,
+                alasan,
+            }
         })
         .collect();
+
+    // Disarankan dulu; di dalamnya, model yang sekelas lebih dulu.
+    model.sort_by_key(|m| (m.status, !m.model.kelas.contains(&kelas)));
 
     Ok(Rekomendasi {
         kelas,
