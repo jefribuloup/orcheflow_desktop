@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OrcheFlow Desktop</title>
+  <link rel="stylesheet" href="assets/app.css">
+  <script type="module" src="lib/app.js"></script>
+</head>
+<body class="min-h-screen bg-kertas text-tinta antialiased dark:bg-malam dark:text-kabut">
+  <header class="flex items-baseline justify-between border-b border-garis px-8 py-4 dark:border-white/10">
+    <h1 class="text-lg font-semibold">OrcheFlow</h1>
+    <p id="status" role="status" aria-live="polite" class="text-sm opacity-70">Memeriksa perangkat…</p>
+  </header>
+
+  <main class="mx-auto max-w-4xl px-8 py-8">
+    <section aria-labelledby="judul-perangkat">
+      <h2 id="judul-perangkat" class="text-3xl font-semibold tracking-tight">Perangkat Anda</h2>
+
+      <!-- Tangga kelas: app.js menandai kelas aktif dengan aria-current. -->
+      <ol id="tangga-kelas" class="mt-6 grid grid-cols-4 items-end gap-1 text-sm">
+        <li data-kelas="lite" class="anak-tangga h-12">Lite</li>
+        <li data-kelas="standar" class="anak-tangga h-16">Standar</li>
+        <li data-kelas="menengah" class="anak-tangga h-20">Menengah</li>
+        <li data-kelas="pro" class="anak-tangga h-24">Pro</li>
+      </ol>
+
+      <dl id="info-hardware" class="mt-6 grid grid-cols-[auto_1fr] gap-x-8 gap-y-2"></dl>
+      <p id="fitur" class="mt-4 max-w-prose opacity-70"></p>
+    </section>
+
+    <section aria-labelledby="judul-rekomendasi" class="mt-12">
+      <h2 id="judul-rekomendasi" class="text-xl font-semibold">Model yang disarankan</h2>
+      <ul id="daftar-model" class="mt-3 divide-y divide-garis dark:divide-white/10"></ul>
+
+      <div id="progres" class="mt-4" hidden>
+        <p id="progres-teks" class="text-sm"></p>
+        <progress id="progres-bar" class="mt-1 h-2 w-full accent-aksen" max="100" aria-label="Progres unduhan"></progress>
+      </div>
+    </section>
+
+    <section aria-labelledby="judul-terpasang" class="mt-12">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="judul-terpasang" class="text-xl font-semibold">Model terpasang</h2>
+        <button id="btn-impor" type="button" class="tombol">Impor dari file</button>
+      </div>
+      <ul id="model-terpasang" class="mt-3 divide-y divide-garis dark:divide-white/10"></ul>
+    </section>
+  </main>
+</body>
+</html>
