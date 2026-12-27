@@ -1,0 +1,16 @@
+{
+  "name": "orcheflow-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "css": "tailwindcss -i src/lib/input.css -o src/assets/app.css --minify",
+    "pretauri": "npm run css",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4",
+    "@tauri-apps/cli": "^2",
+    "tailwindcss": "^4"
+  }
+}
