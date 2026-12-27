@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@source "..";
+
+@theme {
+  --color-kertas: #f3f6f5;
+  --color-tinta: #132a2c;
+  --color-malam: #0f2022;
+  --color-kabut: #d9e6e4;
+  --color-garis: #c5d5d2;
+  --color-aksen: #e0a100;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@layer components {
+  /* Tangga kelas perangkat: anak tangga aktif diberi warna aksen. */
+  .anak-tangga {
+    @apply flex items-end rounded-t-sm bg-garis/60 px-3 pb-2 dark:bg-white/10;
+  }
+
+  .anak-tangga[aria-current="true"] {
+    @apply bg-aksen font-semibold text-tinta;
+  }
+
+  .tombol {
+    @apply cursor-pointer rounded-md bg-tinta px-4 py-2 text-sm font-medium text-kertas
+      hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40
+      dark:bg-kabut dark:text-malam;
+  }
+
+  .tombol:focus-visible {
+    @apply outline-2 outline-offset-2 outline-aksen;
+  }
+}
