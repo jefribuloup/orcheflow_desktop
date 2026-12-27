@@ -66,27 +66,60 @@ const LABEL_STATUS = {
   tidak_cocok: "Tidak cocok",
 };
 
-// Satu baris model katalog: status, alasan, dan tombol unduh jika memungkinkan.
+// Semua model boleh diunduh saat online. RAM hanya jadi peringatan.
 function barisKatalog(m, nama) {
   const ada = nama.includes(`${m.id}.gguf`);
-  const aksi = [];
-  if (ada || m.status !== "tidak_cocok") {
-    const btn = tombol(ada ? "Terpasang" : "Unduh", () => unduh(m));
-    btn.disabled ||= ada;
-    aksi.push(btn);
-  }
+  const online = navigator.onLine;
+  let label = "Unduh";
+  if (ada) label = "Terpasang";
+  else if (!m.disk_cukup) label = "Disk penuh";
+  else if (!online) label = "Perlu internet";
 
-  const li = baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}`, ...aksi);
+  const btn = tombol(label, (el) => {
+    // Model yang tidak cocok perlu dua kali klik.
+    if (m.status === "tidak_cocok" && el.dataset.yakin !== "ya") {
+      el.dataset.yakin = "ya";
+      el.textContent = "Tetap unduh?";
+      setTimeout(() => {
+        el.dataset.yakin = "";
+        el.textContent = "Unduh";
+      }, 4000);
+      return;
+    }
+    unduh(m);
+  });
+  btn.disabled ||= ada || !online || !m.disk_cukup;
+
+  const li = baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}`, btn);
   li.firstElementChild.append(
     buat("p", `${LABEL_STATUS[m.status]}. ${m.alasan}`, "text-sm font-semibold"),
   );
+  if (m.status === "tidak_cocok" && m.disk_cukup) {
+    li.firstElementChild.append(
+      buat("p", "Bisa diunduh, tetapi mungkin gagal atau membuat perangkat macet saat dijalankan.", "text-sm opacity-70"),
+    );
+  }
   return li;
+}
+
+// Keterangan koneksi di atas status pada menu samping.
+function tampilkanKoneksi() {
+  let el = $("koneksi");
+  if (!el) {
+    el = buat("p", "", "mt-auto px-3 text-xs font-semibold");
+    el.id = "koneksi";
+    $("status").before(el);
+    $("status").style.marginTop = "4px";
+  }
+  el.textContent = navigator.onLine
+    ? "● Online: unduhan tersedia"
+    : "○ Offline: gunakan model terpasang atau impor";
 }
 
 function tampilkanModel() {
   const nama = terpasang.map((m) => m.nama_file);
 
-  $("judul-rekomendasi").textContent = "Model untuk perangkat Anda";
+  $("judul-rekomendasi").textContent = "Semua model";
   const saran = rekomendasi.model.map((m) => barisKatalog(m, nama));
   if (rekomendasi.model.every((m) => m.status === "tidak_cocok")) {
     saran.unshift(
@@ -195,6 +228,13 @@ async function impor() {
 }
 
 async function mulai() {
+  tampilkanKoneksi();
+  for (const peristiwa of ["online", "offline"]) {
+    window.addEventListener(peristiwa, () => {
+      tampilkanKoneksi();
+      if (rekomendasi) tampilkanModel();
+    });
+  }
   try {
     await listen("progres-unduh", ({ payload }) => {
       const { diterima, total } = payload;
