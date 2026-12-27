@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const BATAS_HURUF = 3000;
 const SISTEM = {
   role: "system",
-  content: "Anda asisten OrcheFlow. Jawab dengan singkat dan jelas dalam bahasa pengguna.",
+  content: "Anda asisten OrcheFlow. Jawab singkat dan jelas dalam bahasa pengguna. Balas sapaan dengan satu kalimat.",
 };
 
 let riwayat = [];
@@ -17,10 +17,59 @@ let jawaban = null; // { el, teks } selama model menjawab
 
 const status = (teks) => ($("status-chat").textContent = teks);
 
+// ---- Format Markdown sederhana ----
+// Teks model selalu dipasang lewat textContent, tidak pernah sebagai HTML.
+
+function elemen(tag, teks, kelas = "") {
+  const el = document.createElement(tag);
+  el.textContent = teks;
+  el.className = kelas;
+  return el;
+}
+
+// **tebal**, `kode`, dan *miring*.
+const POLA_INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*(?![\s*])[^*\n]*[^\s*]\*)/;
+
+function formatBaris(wadah, baris) {
+  baris.split(POLA_INLINE).forEach((bagian, i) => {
+    if (i % 2 === 0) {
+      // Buang ** yang tidak berpasangan, tetapi biarkan pangkat seperti 2**3.
+      wadah.append(bagian.replace(/(?<!\d)\*\*|\*\*(?!\d)/g, ""));
+    } else if (bagian.startsWith("**")) {
+      wadah.append(elemen("strong", bagian.slice(2, -2), "font-semibold"));
+    } else if (bagian.startsWith("`")) {
+      wadah.append(elemen("code", bagian.slice(1, -1), "font-mono text-sm"));
+    } else {
+      wadah.append(elemen("em", bagian.slice(1, -1)));
+    }
+  });
+}
+
+function formatTeks(wadah, teks) {
+  wadah.replaceChildren();
+  teks.split("```").forEach((blok, i) => {
+    // Bagian ganjil adalah blok kode.
+    if (i % 2 === 1) {
+      const kode = blok.replace(/^[\w+-]*\n/, "").replace(/\n$/, "");
+      wadah.append(elemen("pre", kode, "my-2 overflow-x-auto rounded-lg bg-black/40 p-3 font-mono text-sm text-white"));
+      return;
+    }
+    blok.split("\n").forEach((baris, n) => {
+      if (n > 0) wadah.append("\n");
+      const judul = baris.match(/^\s*#{1,6}\s+(.*)/);
+      if (judul) {
+        wadah.append(elemen("strong", judul[1].replaceAll("**", ""), "font-semibold"));
+        return;
+      }
+      formatBaris(wadah, baris.replace(/^(\s*)[*-]\s+/, "$1• "));
+    });
+  });
+}
+
 function tampilkanPesan(peran, teks) {
   const li = document.createElement("li");
   const nama = document.createElement("p");
-  const isi = document.createElement("p");
+  const isi = document.createElement("div");
   nama.textContent = peran === "user" ? "Anda" : "OrcheFlow";
   nama.className = "text-sm font-semibold";
   isi.textContent = teks;
@@ -97,7 +146,7 @@ async function mulai() {
   await listen("potongan-chat", ({ payload }) => {
     if (!jawaban) return;
     jawaban.teks += payload;
-    jawaban.el.textContent = jawaban.teks;
+    formatTeks(jawaban.el, jawaban.teks);
     status("Sedang menjawab…");
     gulirKeBawah();
   });
