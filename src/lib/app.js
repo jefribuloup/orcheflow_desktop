@@ -60,19 +60,40 @@ function tampilkanPerangkat() {
   $("fitur").textContent = `Fitur offline: ${rekomendasi.fitur.join(", ")}.`;
 }
 
+const LABEL_STATUS = {
+  disarankan: "Disarankan",
+  lambat: "Bisa, tapi lambat",
+  tidak_cocok: "Tidak cocok",
+};
+
+// Satu baris model katalog: status, alasan, dan tombol unduh jika memungkinkan.
+function barisKatalog(m, nama) {
+  const ada = nama.includes(`${m.id}.gguf`);
+  const aksi = [];
+  if (ada || m.status !== "tidak_cocok") {
+    const btn = tombol(ada ? "Terpasang" : "Unduh", () => unduh(m));
+    btn.disabled ||= ada;
+    aksi.push(btn);
+  }
+
+  const li = baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}`, ...aksi);
+  li.firstElementChild.append(
+    buat("p", `${LABEL_STATUS[m.status]}. ${m.alasan}`, "text-sm font-semibold"),
+  );
+  return li;
+}
+
 function tampilkanModel() {
   const nama = terpasang.map((m) => m.nama_file);
 
-  const saran = rekomendasi.model.map((m) => {
-    const ada = nama.includes(`${m.id}.gguf`);
-    const btn = tombol(ada ? "Terpasang" : "Unduh", () => unduh(m));
-    btn.disabled ||= ada || !m.disk_cukup;
-    const catatan = !ada && !m.disk_cukup ? " — ruang disk tidak cukup" : "";
-    return baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}${catatan}`, btn);
-  });
-  $("daftar-model").replaceChildren(
-    ...(saran.length ? saran : [buat("li", "Belum ada model yang cocok. Anda bisa mengimpor file GGUF.", "py-3")]),
-  );
+  $("judul-rekomendasi").textContent = "Model untuk perangkat Anda";
+  const saran = rekomendasi.model.map((m) => barisKatalog(m, nama));
+  if (rekomendasi.model.every((m) => m.status === "tidak_cocok")) {
+    saran.unshift(
+      buat("li", "Belum ada model katalog yang cocok. Anda bisa mengimpor file GGUF yang lebih kecil.", "py-3"),
+    );
+  }
+  $("daftar-model").replaceChildren(...saran);
 
   const milik = terpasang.map((m) => {
     const aktif = berjalan === m.nama_file;
