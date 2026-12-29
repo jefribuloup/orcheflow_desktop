@@ -58,6 +58,21 @@
           <button id="btn-baru" type="button" class="tombol">Obrolan baru</button>
         </div>
         <p class="catatan">Jalankan model di menu Model, atau pilih model di menu Cloud. Jawaban AI bisa keliru, periksa kembali.</p>
+        <label class="mt-2 flex items-center gap-3">
+          <span class="text-sm font-semibold">Model</span>
+          <select id="pilih-model" class="isian" style="max-width: 460px">
+            <option value="">Pilih model…</option>
+            <optgroup id="grup-offline" label="Offline (di perangkat)"></optgroup>
+            <optgroup id="grup-online" label="Online (cloud)"></optgroup>
+          </select>
+        </label>
+        <div id="konfirmasi-cloud" class="mt-2 rounded-xl border border-garis p-3 text-sm dark:border-white/10" hidden>
+          <p>Obrolan ini, termasuk jawaban dari model perangkat, akan dikirim ke penyedia cloud. Lanjutkan?</p>
+          <div class="mt-2 flex gap-2">
+            <button id="btn-setuju-cloud" type="button" class="tombol">Lanjutkan</button>
+            <button id="btn-batal-cloud" type="button" class="tombol">Batal</button>
+          </div>
+        </div>
         <p id="model-aktif" class="catatan font-semibold">Sumber jawaban: model di perangkat</p>
 
         <ul id="daftar-chat" aria-live="polite"></ul>
