@@ -144,6 +144,19 @@ function tampilkanKoneksi() {
     : "○ Offline: gunakan model terpasang atau impor";
 }
 
+// Isi kelompok Offline di dropdown obrolan, lalu beri tahu chat.js.
+function isiDropdownOffline() {
+  $("grup-offline").replaceChildren(
+    ...terpasang.map((m) => {
+      const opsi = buat("option", m.nama_file.replace(/\.gguf$/i, ""));
+      opsi.value = `lokal:${m.nama_file}`;
+      return opsi;
+    }),
+  );
+  window.lokalBerjalan = berjalan;
+  window.dispatchEvent(new Event("model-berubah"));
+}
+
 function tampilkanModel() {
   const nama = terpasang.map((m) => m.nama_file);
 
@@ -169,6 +182,7 @@ function tampilkanModel() {
     ...(milik.length ? milik : [buat("li", "Belum ada model. Unduh atau impor satu model.", "py-3")]),
   );
 
+  isiDropdownOffline();
   $("btn-impor").disabled = sibuk;
   $("pakai-gpu").disabled = sibuk || !rekomendasi.hardware.gpu.some((n) => !/basic (display|render)/i.test(n));
 }
@@ -255,6 +269,13 @@ async function impor() {
     return "Model diimpor";
   });
 }
+
+// Dipakai chat.js saat pengguna memilih model offline dari dropdown.
+window.jalankanLokal = async (namaFile) => {
+  if (berjalan === namaFile) return true;
+  await jalankan(namaFile);
+  return berjalan === namaFile;
+};
 
 async function mulai() {
   tampilkanKoneksi();
