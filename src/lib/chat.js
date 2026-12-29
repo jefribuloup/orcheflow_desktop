@@ -15,6 +15,8 @@ const SISTEM = {
 
 let riwayat = [];
 let jawaban = null; // { el, teks } selama model menjawab
+let memuat = false; // true saat model offline sedang dimuat
+let menunggu = null; // model cloud yang menunggu persetujuan
 
 const status = (teks) => ($("status-chat").textContent = teks);
 
@@ -67,11 +69,11 @@ function formatTeks(wadah, teks) {
   });
 }
 
-function tampilkanPesan(peran, teks) {
+function tampilkanPesan(peran, teks, model = "") {
   const li = document.createElement("li");
   const nama = document.createElement("p");
   const isi = document.createElement("div");
-  nama.textContent = peran === "user" ? "Anda" : "OrcheFlow";
+  nama.textContent = peran === "user" ? "Anda" : model ? `OrcheFlow · ${model}` : "OrcheFlow";
   nama.className = "text-sm font-semibold";
   isi.textContent = teks;
   isi.className = "whitespace-pre-wrap break-words";
@@ -105,12 +107,13 @@ function setSibuk(sibuk) {
   window.sedangMenjawab = sibuk;
   $("btn-kirim").disabled = sibuk;
   $("btn-baru").disabled = sibuk;
+  $("pilih-model").disabled = sibuk;
   $("btn-stop").hidden = !sibuk;
 }
 
 async function kirim() {
   const teks = $("input-chat").value.trim();
-  if (!teks || jawaban) return;
+  if (!teks || jawaban || memuat) return;
   // Diisi oleh cloud.js saat pengguna memilih model cloud.
   const cloud = window.modelCloud;
   const batas = cloud ? BATAS_HURUF_CLOUD : BATAS_HURUF;
@@ -119,10 +122,14 @@ async function kirim() {
     return;
   }
 
+  // Pesan dikirim ke model yang aktif: batalkan pilihan cloud yang belum disetujui.
+  if (menunggu) tutupKonfirmasi();
+  const namaModel = cloud ? cloud.model : (window.lokalBerjalan ?? "").replace(/\.gguf$/i, "");
+
   $("input-chat").value = "";
   riwayat.push({ role: "user", content: teks });
   tampilkanPesan("user", teks);
-  jawaban = { el: tampilkanPesan("assistant", "…"), teks: "" };
+  jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "" };
   setSibuk(true);
   status("Sedang memproses, mohon tunggu…");
 
@@ -152,6 +159,77 @@ async function kirim() {
   $("input-chat").focus();
 }
 
+// ---- Ganti model di obrolan yang sama ----
+
+// Samakan dropdown dengan model yang sedang dipakai.
+function selaraskan() {
+  if (memuat || menunggu) return;
+  const pilihan = $("pilih-model");
+  const ada = (nilai) => [...pilihan.options].some((o) => o.value === nilai);
+
+  // Daftar cloud diganti: kembali ke model perangkat.
+  if (window.modelCloud && !ada(`cloud:${window.modelCloud.model}`)) {
+    window.modelCloud = null;
+    window.dispatchEvent(new Event("sumber-berubah"));
+  }
+  const nilai = window.modelCloud
+    ? `cloud:${window.modelCloud.model}`
+    : window.lokalBerjalan ? `lokal:${window.lokalBerjalan}` : "";
+  pilihan.value = ada(nilai) ? nilai : "";
+}
+
+function tutupKonfirmasi() {
+  menunggu = null;
+  $("konfirmasi-cloud").hidden = true;
+  selaraskan();
+}
+
+function pakaiCloud(cloud) {
+  window.modelCloud = cloud;
+  tutupKonfirmasi();
+  window.dispatchEvent(new Event("sumber-berubah"));
+  status(`Model diganti: ${cloud.model}`);
+}
+
+async function gantiModel(nilai) {
+  $("tab-chat").checked = true;
+  if (jawaban || memuat) {
+    status("Tunggu proses selesai, atau tekan Berhenti dulu.");
+    if (!memuat) selaraskan();
+    return;
+  }
+  menunggu = null;
+  $("konfirmasi-cloud").hidden = true;
+
+  if (nilai.startsWith("cloud:")) {
+    const cloud = window.sumberCloud?.(nilai.slice(6));
+    if (!cloud) return selaraskan();
+    // Minta persetujuan jika riwayat akan dikirim ke penyedia yang baru.
+    if (riwayat.length && window.modelCloud?.penyedia !== cloud.penyedia) {
+      menunggu = cloud;
+      $("pilih-model").value = nilai;
+      $("konfirmasi-cloud").hidden = false;
+      return;
+    }
+    return pakaiCloud(cloud);
+  }
+
+  window.modelCloud = null;
+  window.dispatchEvent(new Event("sumber-berubah"));
+  if (!nilai.startsWith("lokal:")) return selaraskan();
+
+  memuat = true;
+  $("pilih-model").disabled = true;
+  $("btn-kirim").disabled = true;
+  status("Memuat model di perangkat, mohon tunggu…");
+  const berhasil = await window.jalankanLokal(nilai.slice(6));
+  memuat = false;
+  $("pilih-model").disabled = false;
+  $("btn-kirim").disabled = false;
+  status(berhasil ? "Model siap." : "Model gagal dimuat. Lihat pesan di menu samping.");
+  selaraskan();
+}
+
 async function mulai() {
   await listen("potongan-chat", ({ payload }) => {
     if (!jawaban) return;
@@ -179,15 +257,21 @@ async function mulai() {
     invoke(window.modelCloud ? "hentikan_jawaban_cloud" : "hentikan_jawaban").catch((e) => status(String(e)));
   });
 
+  $("pilih-model").addEventListener("change", (e) => gantiModel(e.target.value));
+  window.addEventListener("minta-model", (e) => gantiModel(e.detail));
+  window.addEventListener("model-berubah", selaraskan);
+  $("btn-setuju-cloud").addEventListener("click", () => menunggu && pakaiCloud(menunggu));
+  $("btn-batal-cloud").addEventListener("click", tutupKonfirmasi);
+  selaraskan();
+
   const kosongkan = () => {
     riwayat = [];
     $("daftar-chat").replaceChildren();
     status("");
+    tutupKonfirmasi();
   };
   $("btn-baru").addEventListener("click", kosongkan);
 
-  // Ganti sumber model = obrolan baru, agar obrolan lokal tidak ikut terkirim ke cloud.
-  window.addEventListener("sumber-berubah", kosongkan);
 }
 
 mulai().catch((e) => status(`Obrolan gagal dimuat: ${e}`));
