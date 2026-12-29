@@ -20,6 +20,7 @@ function reset() {
   $("cloud-cari").value = "";
   $("cloud-cari").hidden = true;
   status("");
+  isiDropdownOnline();
 }
 
 function tampilkanKoneksi() {
@@ -28,6 +29,7 @@ function tampilkanKoneksi() {
   if (!online) status("Offline. Model cloud butuh internet, gunakan model perangkat.");
   else if ($("cloud-status").textContent.startsWith("Offline")) status("");
   tampilkanDaftar();
+  if (sumber) isiDropdownOnline();
 }
 
 function tampilkanSumber() {
@@ -38,18 +40,25 @@ function tampilkanSumber() {
   $("btn-pakai-lokal").disabled = !aktif;
 }
 
-// Ganti sumber jawaban. null berarti kembali ke model di perangkat.
-function pilih(model) {
-  if (window.sedangMenjawab) {
-    status("Tunggu jawaban selesai, atau tekan Berhenti dulu.");
-    return;
-  }
-  window.modelCloud = model ? { ...sumber, model } : null;
-  window.dispatchEvent(new Event("sumber-berubah"));
-  tampilkanSumber();
-  tampilkanDaftar();
-  $("tab-chat").checked = true;
+// Isi kelompok Online di dropdown obrolan, lalu beri tahu chat.js.
+function isiDropdownOnline() {
+  $("grup-online").replaceChildren(
+    ...daftar.map((id) => {
+      const opsi = document.createElement("option");
+      opsi.value = `cloud:${id}`;
+      opsi.textContent = `${id} (${NAMA_PENYEDIA[sumber.penyedia]})`;
+      opsi.disabled = !navigator.onLine;
+      return opsi;
+    }),
+  );
+  window.dispatchEvent(new Event("model-berubah"));
 }
+
+// Penggantian model ditangani chat.js. Nilai kosong berarti model perangkat.
+const minta = (nilai) => window.dispatchEvent(new CustomEvent("minta-model", { detail: nilai }));
+
+// Data sambungan untuk model cloud yang dipilih di dropdown.
+window.sumberCloud = (model) => (sumber ? { ...sumber, model } : null);
 
 function barisModel(id) {
   const aktif = window.modelCloud?.model === id && window.modelCloud?.penyedia === sumber.penyedia;
@@ -66,7 +75,7 @@ function barisModel(id) {
   tombol.className = "tombol";
   tombol.textContent = aktif ? "Dipakai" : "Pakai";
   tombol.disabled = aktif || !navigator.onLine;
-  tombol.addEventListener("click", () => pilih(id));
+  tombol.addEventListener("click", () => minta(`cloud:${id}`));
 
   li.append(nama, tombol);
   return li;
@@ -101,6 +110,7 @@ async function muat() {
     sumber = { penyedia, kunci };
     $("cloud-cari").hidden = false;
     tampilkanDaftar();
+    isiDropdownOnline();
   } catch (e) {
     status(String(e));
   } finally {
@@ -118,7 +128,11 @@ $("cloud-penyedia").addEventListener("change", () => {
   reset();
 });
 $("cloud-cari").addEventListener("input", tampilkanDaftar);
-$("btn-pakai-lokal").addEventListener("click", () => pilih(null));
+$("btn-pakai-lokal").addEventListener("click", () => minta(""));
+window.addEventListener("sumber-berubah", () => {
+  tampilkanSumber();
+  tampilkanDaftar();
+});
 window.addEventListener("online", tampilkanKoneksi);
 window.addEventListener("offline", tampilkanKoneksi);
 tampilkanKoneksi();
