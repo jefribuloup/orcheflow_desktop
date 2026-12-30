@@ -1,5 +1,7 @@
 // Model cloud siap pakai. API key hanya disimpan di memori.
 
+import { t, bahasa, dariRust } from "./i18n.js";
+
 const { invoke } = window.__TAURI__.core;
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +12,19 @@ let daftar = [];
 let sumber = null; // { penyedia, kunci } dari daftar yang sedang tampil
 let memuat = false;
 
-const status = (teks) => ($("cloud-status").textContent = teks);
+// Status disimpan sebagai fungsi agar ikut berganti saat bahasa diubah.
+let statusKini = () => "";
+const status = (teks) => {
+  statusKini = teks;
+  $("cloud-status").textContent = teks();
+};
+
+// Teks di halaman Cloud yang tidak ditangani i18n.js.
+function labelTetap() {
+  document.querySelector('option[value="nvidia"]').textContent =
+    bahasa === "en" ? "NVIDIA (trial only)" : "NVIDIA (hanya uji coba)";
+  document.querySelector('label[for="cloud-cari"]').textContent = t("cloud.cari");
+}
 
 // Kosongkan daftar, misalnya saat penyedia atau API key diganti.
 function reset() {
@@ -19,15 +33,15 @@ function reset() {
   $("daftar-cloud").replaceChildren();
   $("cloud-cari").value = "";
   $("cloud-cari").hidden = true;
-  status("");
+  status(() => "");
   isiDropdownOnline();
 }
 
 function tampilkanKoneksi() {
   const online = navigator.onLine;
   $("btn-muat-cloud").disabled = !online || memuat;
-  if (!online) status("Offline. Model cloud butuh internet, gunakan model perangkat.");
-  else if ($("cloud-status").textContent.startsWith("Offline")) status("");
+  if (!online) status(() => t("cloud.offline"));
+  else if ($("cloud-status").textContent.startsWith("Offline")) status(() => "");
   tampilkanDaftar();
   if (sumber) isiDropdownOnline();
 }
@@ -35,8 +49,8 @@ function tampilkanKoneksi() {
 function tampilkanSumber() {
   const aktif = window.modelCloud;
   $("model-aktif").textContent = aktif
-    ? `Sumber jawaban: ${aktif.model} (${NAMA_PENYEDIA[aktif.penyedia]}, cloud)`
-    : "Sumber jawaban: model di perangkat";
+    ? t("chat.sumber_cloud", { model: aktif.model, penyedia: NAMA_PENYEDIA[aktif.penyedia] })
+    : t("chat.sumber_lokal");
   $("btn-pakai-lokal").disabled = !aktif;
 }
 
@@ -68,12 +82,12 @@ function barisModel(id) {
 
   const nama = document.createElement("span");
   nama.className = "min-w-0 break-all";
-  nama.textContent = id.endsWith(":free") ? `${id} (gratis, dibatasi)` : id;
+  nama.textContent = id.endsWith(":free") ? t("cloud.gratis", { model: id }) : id;
 
   const tombol = document.createElement("button");
   tombol.type = "button";
   tombol.className = "tombol";
-  tombol.textContent = aktif ? "Dipakai" : "Pakai";
+  tombol.textContent = t(aktif ? "cloud.dipakai" : "cloud.pakai");
   tombol.disabled = aktif || !navigator.onLine;
   tombol.addEventListener("click", () => minta(`cloud:${id}`));
 
@@ -87,10 +101,10 @@ function tampilkanDaftar() {
   const cocok = daftar.filter((id) => id.toLowerCase().includes(cari));
   $("daftar-cloud").replaceChildren(...cocok.slice(0, BATAS_TAMPIL).map(barisModel));
   if (!navigator.onLine) return;
-  status(
+  status(() =>
     cocok.length > BATAS_TAMPIL
-      ? `Menampilkan ${BATAS_TAMPIL} dari ${cocok.length} model. Ketik untuk mencari.`
-      : `${cocok.length} model.`,
+      ? t("cloud.sebagian", { tampil: BATAS_TAMPIL, n: cocok.length })
+      : t("cloud.jumlah", { n: cocok.length }),
   );
 }
 
@@ -102,7 +116,7 @@ async function muat() {
   reset();
   memuat = true;
   $("btn-muat-cloud").disabled = true;
-  status("Memuat daftar model…");
+  status(() => t("cloud.memuat"));
   try {
     const hasil = await invoke("daftar_model_cloud", { penyedia, kunci });
     // Model gratis ditampilkan lebih dulu.
@@ -112,7 +126,7 @@ async function muat() {
     tampilkanDaftar();
     isiDropdownOnline();
   } catch (e) {
-    status(String(e));
+    status(() => dariRust(e));
   } finally {
     memuat = false;
     $("btn-muat-cloud").disabled = !navigator.onLine;
@@ -133,6 +147,14 @@ window.addEventListener("sumber-berubah", () => {
   tampilkanSumber();
   tampilkanDaftar();
 });
+window.addEventListener("bahasa-berubah", () => {
+  labelTetap();
+  tampilkanSumber();
+  status(statusKini);
+  tampilkanDaftar();
+});
 window.addEventListener("online", tampilkanKoneksi);
 window.addEventListener("offline", tampilkanKoneksi);
+labelTetap();
+tampilkanSumber();
 tampilkanKoneksi();
