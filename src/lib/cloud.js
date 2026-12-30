@@ -26,6 +26,53 @@ function labelTetap() {
   document.querySelector('label[for="cloud-cari"]').textContent = t("cloud.cari");
 }
 
+// ---- Narasi fungsi model ----
+// Disusun dari data API. Nama model dipakai sebagai petunjuk tambahan.
+
+const pilih = (id, en) => (bahasa === "en" ? en : id);
+
+// [pola nama, Indonesia, English, bisa dipakai di obrolan teks]
+const JENIS = [
+  [/embed/, "Mengubah teks menjadi vektor untuk pencarian dokumen.", "Turns text into vectors for document search.", false],
+  [/rerank/, "Mengurutkan ulang hasil pencarian menurut relevansi.", "Reorders search results by relevance.", false],
+  [/guard|safety|moderation/, "Memeriksa apakah suatu teks aman atau melanggar aturan.", "Checks whether text is safe or breaks rules.", false],
+  [/whisper|transcri|\basr\b|parakeet/, "Mengubah suara menjadi teks.", "Turns speech into text.", false],
+  [/\btts\b/, "Mengubah teks menjadi suara.", "Turns text into speech.", false],
+  [/imagen|\bveo\b|lyria|flux|stable-diffusion|-image/, "Membuat gambar, video, atau audio dari perintah.", "Creates images, video, or audio from prompts.", false],
+  [/code|coder|codestral|devstral/, "Menulis, menjelaskan, dan memperbaiki kode program.", "Writes, explains, and fixes code.", true],
+  [/reason|think|\br1\b|\bo[134]\b/, "Penalaran bertahap: matematika, logika, dan analisis rumit.", "Step-by-step reasoning: math, logic, and complex analysis.", true],
+  [/vision|\bvl\b|-vl-/, "Memahami gambar sekaligus teks.", "Understands images and text.", true],
+];
+
+const UMUM = [null, "Tanya jawab, menulis, meringkas, dan menerjemahkan.", "Q&A, writing, summarizing, and translating.", true];
+const MEDIA = { image: ["gambar", "images"], audio: ["audio", "audio"], video: ["video", "video"], file: ["dokumen", "files"] };
+
+function narasi(m) {
+  const id = m.id.toLowerCase();
+  let jenis = JENIS.find(([pola]) => pola.test(id));
+  // Data penyedia lebih dipercaya daripada tebakan dari nama.
+  const bukanTeks = m.keluaran.length && !m.keluaran.includes("text");
+  const bukanObrolan = sumber.penyedia === "gemini" && !m.kemampuan.includes("generateContent");
+  jenis ??= UMUM;
+
+  const bagian = [pilih(jenis[1], jenis[2])];
+  const media = m.masukan.filter((x) => MEDIA[x]).map((x) => pilih(...MEDIA[x]));
+  if (media.length) bagian.push(pilih(`Bisa menerima ${media.join(", ")}.`, `Accepts ${media.join(", ")}.`));
+  if (m.kemampuan.includes("tools")) bagian.push(pilih("Mendukung pemanggilan alat (agen).", "Supports tool calling (agents)."));
+  if (m.kemampuan.includes("reasoning") && jenis === UMUM) bagian.push(pilih("Punya mode penalaran.", "Has a reasoning mode."));
+  if (m.konteks) {
+    const k = Math.round(m.konteks / 1000).toLocaleString(bahasa === "en" ? "en-US" : "id-ID");
+    bagian.push(pilih(`Konteks sampai ${k} ribu token.`, `Context up to ${k}K tokens.`));
+  }
+  if (!jenis[3] || bukanTeks || bukanObrolan) {
+    bagian.push(pilih("Kemungkinan tidak cocok untuk obrolan di aplikasi ini.", "Likely not suited to chat in this app."));
+  }
+  if (!m.deskripsi && !m.masukan.length && !m.kemampuan.length) {
+    bagian.push(pilih("(Perkiraan dari nama model.)", "(Guessed from the model name.)"));
+  }
+  return bagian.join(" ");
+}
+
 // Kosongkan daftar, misalnya saat penyedia atau API key diganti.
 function reset() {
   daftar = [];
@@ -57,7 +104,7 @@ function tampilkanSumber() {
 // Isi kelompok Online di dropdown obrolan, lalu beri tahu chat.js.
 function isiDropdownOnline() {
   $("grup-online").replaceChildren(
-    ...daftar.map((id) => {
+    ...daftar.map(({ id }) => {
       const opsi = document.createElement("option");
       opsi.value = `cloud:${id}`;
       opsi.textContent = `${id} (${NAMA_PENYEDIA[sumber.penyedia]})`;
@@ -74,15 +121,36 @@ const minta = (nilai) => window.dispatchEvent(new CustomEvent("minta-model", { d
 // Data sambungan untuk model cloud yang dipilih di dropdown.
 window.sumberCloud = (model) => (sumber ? { ...sumber, model } : null);
 
-function barisModel(id) {
+function barisModel(m) {
+  const { id } = m;
   const aktif = window.modelCloud?.model === id && window.modelCloud?.penyedia === sumber.penyedia;
 
   const li = document.createElement("li");
   li.className = "flex items-center justify-between gap-4 rounded-xl border border-garis px-4 py-3 dark:border-white/10";
 
-  const nama = document.createElement("span");
-  nama.className = "min-w-0 break-all";
+  const info = document.createElement("div");
+  info.className = "min-w-0";
+  const nama = document.createElement("p");
+  nama.className = "font-medium break-all";
   nama.textContent = id.endsWith(":free") ? t("cloud.gratis", { model: id }) : id;
+  const fungsi = document.createElement("p");
+  fungsi.className = "text-sm opacity-70";
+  fungsi.textContent = narasi(m);
+  info.append(nama, fungsi);
+
+  // Deskripsi asli penyedia (umumnya berbahasa Inggris).
+  if (m.deskripsi) {
+    const rinci = document.createElement("details");
+    rinci.className = "mt-1 text-sm";
+    const judul = document.createElement("summary");
+    judul.className = "cursor-pointer";
+    judul.textContent = pilih("Deskripsi dari penyedia", "Provider description");
+    const isi = document.createElement("p");
+    isi.className = "opacity-70";
+    isi.textContent = m.deskripsi;
+    rinci.append(judul, isi);
+    info.append(rinci);
+  }
 
   const tombol = document.createElement("button");
   tombol.type = "button";
@@ -91,14 +159,15 @@ function barisModel(id) {
   tombol.disabled = aktif || !navigator.onLine;
   tombol.addEventListener("click", () => minta(`cloud:${id}`));
 
-  li.append(nama, tombol);
+  li.append(info, tombol);
   return li;
 }
 
 function tampilkanDaftar() {
   if (!sumber) return;
   const cari = $("cloud-cari").value.trim().toLowerCase();
-  const cocok = daftar.filter((id) => id.toLowerCase().includes(cari));
+  // Bisa dicari lewat nama maupun fungsinya, misalnya "kode" atau "gambar".
+  const cocok = daftar.filter((m) => `${m.id} ${m.nama ?? ""} ${narasi(m)}`.toLowerCase().includes(cari));
   $("daftar-cloud").replaceChildren(...cocok.slice(0, BATAS_TAMPIL).map(barisModel));
   if (!navigator.onLine) return;
   status(() =>
@@ -120,7 +189,7 @@ async function muat() {
   try {
     const hasil = await invoke("daftar_model_cloud", { penyedia, kunci });
     // Model gratis ditampilkan lebih dulu.
-    daftar = hasil.sort((a, b) => b.endsWith(":free") - a.endsWith(":free"));
+    daftar = hasil.sort((a, b) => b.id.endsWith(":free") - a.id.endsWith(":free"));
     sumber = { penyedia, kunci };
     $("cloud-cari").hidden = false;
     tampilkanDaftar();
