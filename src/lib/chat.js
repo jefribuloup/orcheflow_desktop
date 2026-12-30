@@ -1,6 +1,6 @@
 // Obrolan OrcheFlow Desktop. Riwayat hanya disimpan di memori.
 
-import { t, dariRust } from "./i18n.js";
+import { t, bahasa, dariRust } from "./i18n.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -25,7 +25,31 @@ let statusKini = () => "";
 const status = (teks) => {
   statusKini = teks;
   $("status-chat").textContent = teks();
+  btnOffline.hidden = true;
 };
+
+// ---- Kuota cloud habis: tawarkan model offline ----
+// Pengguna yang memutuskan, aplikasi tidak berpindah sendiri.
+const btnOffline = document.createElement("button");
+btnOffline.type = "button";
+btnOffline.className = "tombol mb-3 self-start";
+btnOffline.hidden = true;
+$("status-chat").after(btnOffline);
+
+const labelOffline = () => (bahasa === "en" ? "Use offline model" : "Pakai model offline");
+
+function tawarkanOffline(galat) {
+  if (!/^(Batas pemakaian tercapai|Saldo di penyedia tidak cukup)/.test(galat)) return;
+  btnOffline.textContent = labelOffline();
+  btnOffline.hidden = false;
+}
+
+btnOffline.addEventListener("click", () => {
+  const opsi = [...$("pilih-model").options].find((o) => o.value.startsWith("lokal:"));
+  if (opsi) return gantiModel(opsi.value);
+  // Belum ada model offline: buka tab Model untuk mengunduh.
+  $("tab-model").checked = true;
+});
 
 // ---- Format Markdown sederhana ----
 // Teks model selalu dipasang lewat textContent, tidak pernah sebagai HTML.
@@ -173,6 +197,7 @@ async function kirim() {
     $("input-chat").value = teks;
     status(() => dariRust(galat));
   }
+  if (cloud) tawarkanOffline(galat);
   jawaban = null;
   setSibuk(false);
   $("input-chat").focus();
@@ -293,6 +318,11 @@ async function mulai() {
 
 }
 
-window.addEventListener("bahasa-berubah", () => status(statusKini));
+window.addEventListener("bahasa-berubah", () => {
+  const tampil = !btnOffline.hidden;
+  status(statusKini);
+  btnOffline.textContent = labelOffline();
+  btnOffline.hidden = !tampil;
+});
 
 mulai().catch((e) => status(() => t("chat.gagal", { e: dariRust(e) })));
