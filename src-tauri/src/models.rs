@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::jelajah::PENERBIT;
 use crate::recommend::Model;
 
 const KATALOG: &str = include_str!("../../catalog/models.json");
@@ -98,6 +99,36 @@ pub async fn unduh_model(app: AppHandle, id: String) -> Result<String, String> {
         .find(|m| m.id == id)
         .ok_or("Model tidak ada di katalog")?;
 
+    simpan_model(app, model).await
+}
+
+// Unduh hasil pencarian. URL disusun di sini, hanya dari penerbit yang dikenal.
+#[tauri::command]
+pub async fn unduh_model_online(app: AppHandle, repo: String, file: String) -> Result<String, String> {
+    let aman = |s: &str| {
+        !s.is_empty()
+            && !s.starts_with('.')
+            && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    };
+    let (penerbit, nama_repo) = repo.split_once('/').ok_or("Repo model tidak valid")?;
+    let nama = file.strip_suffix(".gguf").ok_or("Nama file model tidak valid")?;
+    if !PENERBIT.contains(&penerbit) || !aman(nama_repo) || !aman(&file) {
+        return Err("Sumber model tidak diizinkan".into());
+    }
+
+    let model = Model {
+        id: nama.to_string(),
+        nama: nama.to_string(),
+        kelas: Vec::new(),
+        ukuran_gb: 0.0,
+        ram_min_gb: 0.0,
+        lisensi: String::new(),
+        url: format!("https://huggingface.co/{repo}/resolve/main/{file}"),
+    };
+    simpan_model(app, model).await
+}
+
+async fn simpan_model(app: AppHandle, model: Model) -> Result<String, String> {
     if !model.url.starts_with("https://") {
         return Err("URL model harus HTTPS".into());
     }
