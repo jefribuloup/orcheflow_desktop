@@ -218,35 +218,136 @@ const SARAN_UMUM = [
   "Try again, pick a smaller model, or use a cloud model.",
 ];
 
-// Popup detail: ringkasan di obrolan, penjelasan lengkap dibuka lewat tombol Detail.
+// Popup detail: kondisi perangkat dipantau langsung selama popup terbuka.
+const KARTU = "rounded-xl border border-garis p-3 dark:border-white/10";
 const popup = elemen("dialog", "", "m-auto w-full max-w-md rounded-2xl border border-garis bg-white p-5 text-neutral-900 backdrop:bg-black/50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100");
 const popupJudul = elemen("h3", "", "text-base font-semibold");
+const popupVonis = elemen("p", "", "mt-1 text-sm font-semibold");
+
+function meter() {
+  const kartu = elemen("div", "", `${KARTU} mt-3`);
+  const label = elemen("p", "", "flex justify-between gap-3 text-sm");
+  const nama = elemen("span", "");
+  const nilai = elemen("span", "", "font-semibold");
+  const jalur = elemen("div", "", "mt-2 h-2 overflow-hidden rounded-full bg-neutral-500/20");
+  const isi = elemen("div", "", "h-full rounded-full transition-all duration-700 motion-reduce:transition-none");
+  isi.style.width = "0%";
+  label.append(nama, nilai);
+  jalur.append(isi);
+  kartu.append(label, jalur);
+  const atur = (judul, teks, persen, bahaya) => {
+    nama.textContent = judul;
+    nilai.textContent = teks;
+    isi.style.width = `${Math.min(100, Math.max(0, persen))}%`;
+    isi.style.background = bahaya ? "var(--aksen)" : "#16a34a";
+  };
+  return { kartu, atur };
+}
+
+const meterRam = meter();
+const meterCpu = meter();
+const rincian = elemen("dl", "", `${KARTU} mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm`);
 const popupSebab = elemen("p", "", "mt-3 text-sm break-words");
-const popupSaran = elemen("p", "", "mt-3 text-sm break-words");
-const popupTutup = elemen("button", "", "tombol mt-4");
-popupTutup.type = "button";
-popupTutup.addEventListener("click", () => popup.close());
-popup.append(popupJudul, popupSebab, popupSaran, popupTutup);
+const popupSaran = elemen("p", "", "mt-2 text-sm break-words");
+const popupUlang = elemen("button", "", "tombol");
+const popupTutup = elemen("button", "", "tombol");
+popupUlang.type = popupTutup.type = "button";
+popupUlang.dataset.ikon = "muat";
+const aksi = elemen("div", "", "mt-4 flex justify-end gap-2");
+aksi.append(popupUlang, popupTutup);
+popup.append(popupJudul, popupVonis, meterRam.kartu, meterCpu.kartu, rincian, popupSebab, popupSaran, aksi);
 document.body.append(popup);
 
 const btnDetail = elemen("button", "Detail", "ml-2 cursor-pointer font-semibold underline");
 btnDetail.type = "button";
 let sebabGagal = "";
+let nilaiGagal = ""; // pilihan dropdown yang gagal dimuat
+let perangkat = null;
+let pakai = null;
+let ukuranModel = 0; // GB
+let jadwal = 0;
 
 function isiPopup() {
   const en = bahasa === "en";
-  const [, id, inggris] = SARAN.find(([pola]) => pola.test(sebabGagal)) ?? SARAN_UMUM;
-  // Buang kalimat pembuka yang sama dengan judul popup.
+  const tulis = (id, inggris) => (en ? inggris : id);
+  const gb = (n) => `${n.toLocaleString(en ? "en-US" : "id-ID", { maximumFractionDigits: 1 })} GB`;
+  const [, saranId, saranEn] = SARAN.find(([pola]) => pola.test(sebabGagal)) ?? SARAN_UMUM;
   const sebab = dariRust(sebabGagal).replace(/^(Model gagal dimuat|Model failed to load)\.\s*/, "");
-  popupJudul.textContent = en ? "The model could not be loaded" : "Model gagal dimuat";
-  popupSebab.textContent = `${en ? "Cause" : "Penyebab"}: ${sebab || (en ? "unknown" : "tidak diketahui")}`;
-  popupSaran.textContent = `${en ? "What to do" : "Solusi"}: ${en ? inggris : id}`;
-  popupTutup.textContent = en ? "Close" : "Tutup";
+
+  popupJudul.textContent = tulis("Model gagal dimuat", "The model could not be loaded");
+  popupSebab.textContent = `${tulis("Penyebab", "Cause")}: ${sebab || tulis("tidak diketahui", "unknown")}`;
+  popupSaran.textContent = `${tulis("Solusi", "What to do")}: ${tulis(saranId, saranEn)}`;
+  popupUlang.textContent = tulis("Coba lagi", "Try again");
+  popupTutup.textContent = tulis("Tutup", "Close");
+
+  // Perkiraan kasar: ukuran file ditambah ruang kerja sekitar 1 GB.
+  const perlu = ukuranModel ? ukuranModel + 1 : 0;
+  if (pakai) {
+    const terpakai = pakai.ram_total_gb - pakai.ram_kosong_gb;
+    const kurang = perlu > pakai.ram_kosong_gb;
+    meterRam.atur(
+      tulis("RAM terpakai", "RAM in use"),
+      `${gb(terpakai)} / ${gb(pakai.ram_total_gb)}`,
+      (terpakai / pakai.ram_total_gb) * 100,
+      kurang,
+    );
+    meterCpu.atur("CPU", `${Math.round(pakai.cpu_persen)}%`, pakai.cpu_persen, pakai.cpu_persen > 85);
+    popupVonis.textContent = !perlu
+      ? ""
+      : kurang
+        ? tulis(
+            `RAM kosong ${gb(pakai.ram_kosong_gb)}, perkiraan perlu ${gb(perlu)}.`,
+            `${gb(pakai.ram_kosong_gb)} RAM free, about ${gb(perlu)} needed.`,
+          )
+        : tulis("RAM sekarang terlihat cukup, coba lagi.", "RAM looks sufficient now, try again.");
+  }
+
+  const baris = [
+    [tulis("Ukuran model", "Model size"), ukuranModel ? gb(ukuranModel) : "-"],
+    [tulis("Prosesor", "Processor"), perangkat?.cpu ?? "…"],
+    ["GPU", perangkat ? perangkat.gpu.join(", ") || tulis("Tidak terdeteksi", "Not detected") : "…"],
+    [tulis("Sisa disk", "Free disk"), perangkat?.disk_kosong_gb != null ? gb(perangkat.disk_kosong_gb) : "…"],
+  ];
+  rincian.replaceChildren(...baris.flatMap(([n, v]) => [elemen("dt", n, "opacity-70"), elemen("dd", v, "break-words")]));
 }
 
-btnDetail.addEventListener("click", () => {
+// Baca RAM/CPU tiap 2 detik, hanya selama popup terbuka dan jendela terlihat.
+async function pantau() {
+  clearTimeout(jadwal);
+  if (!popup.open) return;
+  if (!document.hidden) {
+    try {
+      pakai = await invoke("cek_pemakaian");
+      isiPopup();
+    } catch (e) {
+      popupVonis.textContent = dariRust(e);
+    }
+  }
+  clearTimeout(jadwal);
+  if (popup.open) jadwal = setTimeout(pantau, 2000);
+}
+
+btnDetail.addEventListener("click", async () => {
+  ukuranModel = 0;
   isiPopup();
   popup.showModal();
+  pantau();
+  try {
+    const nama = nilaiGagal.slice(6);
+    const model = (await invoke("daftar_model")).find((m) => m.nama_file === nama);
+    ukuranModel = model ? model.ukuran_byte / 1024 ** 3 : 0;
+    perangkat ??= await invoke("cek_hardware"); // cukup sekali
+    isiPopup();
+  } catch (e) {
+    popupVonis.textContent = dariRust(e);
+  }
+});
+
+popupTutup.addEventListener("click", () => popup.close());
+popup.addEventListener("close", () => clearTimeout(jadwal));
+popupUlang.addEventListener("click", () => {
+  popup.close();
+  gantiModel(nilaiGagal);
 });
 
 // ---- Ganti model di obrolan yang sama ----
@@ -319,6 +420,7 @@ async function gantiModel(nilai) {
   // Penyebab kegagalan ditulis app.js di status menu samping.
   const sebab = berhasil ? "" : $("status").textContent;
   sebabGagal = sebab;
+  nilaiGagal = nilai;
   status(() =>
     berhasil ? t("chat.model_siap") : bahasa === "en" ? "Model failed to load." : "Model gagal dimuat.",
   );
