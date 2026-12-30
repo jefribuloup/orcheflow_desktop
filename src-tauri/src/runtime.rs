@@ -104,7 +104,7 @@ pub async fn jalankan_model(
         .arg("-m")
         .arg(model)
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-        .args(["-c", "2048"])
+        .args(["-c", "4096"])
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
@@ -200,7 +200,8 @@ pub async fn kirim_pesan(
         .json(&json!({
             "messages": pesan,
             "stream": true,
-            "max_tokens": 256,
+            // -1 = tanpa batas; jawaban berhenti saat selesai atau konteks penuh.
+            "max_tokens": -1,
             "temperature": 0.7,
             "chat_template_kwargs": { "enable_thinking": false }
         }))
@@ -233,6 +234,10 @@ pub async fn kirim_pesan(
             };
             if let Some(teks) = nilai["choices"][0]["delta"]["content"].as_str() {
                 app.emit("potongan-chat", teks).map_err(|e| e.to_string())?;
+            }
+            // "length" berarti konteks model penuh sebelum jawaban selesai.
+            if nilai["choices"][0]["finish_reason"] == "length" {
+                return Err("Memori model penuh. Ketik \"lanjutkan\" untuk meneruskan.".into());
             }
         }
     }
