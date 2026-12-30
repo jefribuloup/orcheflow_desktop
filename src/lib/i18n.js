@@ -6,6 +6,7 @@ const KAMUS = {
   "menu.model": ["Model", "Models"],
   "menu.cloud": ["Cloud", "Cloud"],
   "menu.perangkat": ["Perangkat", "Device"],
+  "menu.setelan": ["Pengaturan", "Settings"],
   "tema.label": ["Tema", "Theme"],
   "tema.terang": ["Terang", "Light"],
   "tema.gelap": ["Gelap", "Dark"],
