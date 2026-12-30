@@ -54,6 +54,15 @@
         </div>
         <ul id="model-terpasang"></ul>
 
+        <!-- Pencarian model online. Teksnya diatur app.js sesuai bahasa. -->
+        <h3 id="jelajah-judul">Cari model online sesuai perangkat</h3>
+        <form id="form-jelajah" class="flex gap-2">
+          <input id="jelajah-kata" type="search" class="isian" maxlength="50" placeholder="Misalnya qwen, gemma (boleh kosong)">
+          <button id="btn-jelajah" type="submit" class="tombol">Cari model</button>
+        </form>
+        <p id="jelajah-status" role="status" class="catatan mt-2"></p>
+        <ul id="daftar-online" class="mt-2 grid gap-2"></ul>
+
         <h3 data-i18n="model.katalog">Katalog</h3>
         <ul id="daftar-model"></ul>
       </section>
