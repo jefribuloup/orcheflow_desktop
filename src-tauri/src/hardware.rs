@@ -54,6 +54,30 @@ fn baca_hardware() -> HardwareInfo {
     }
 }
 
+// Pemantauan ringan untuk popup: hanya RAM dan CPU, tanpa proses tambahan.
+#[derive(Serialize)]
+pub struct Pemakaian {
+    pub ram_total_gb: f64,
+    pub ram_kosong_gb: f64,
+    pub cpu_persen: f32,
+}
+
+#[tauri::command]
+pub async fn cek_pemakaian() -> Pemakaian {
+    let mut sys = System::new();
+    sys.refresh_memory();
+    // Pemakaian CPU dihitung dari selisih dua pembacaan.
+    sys.refresh_cpu_usage();
+    tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
+    sys.refresh_cpu_usage();
+
+    Pemakaian {
+        ram_total_gb: ke_gb(sys.total_memory()),
+        ram_kosong_gb: ke_gb(sys.available_memory()),
+        cpu_persen: sys.global_cpu_usage(),
+    }
+}
+
 // Byte ke GB, dibulatkan satu desimal.
 fn ke_gb(byte: u64) -> f64 {
     (byte as f64 / GB * 10.0).round() / 10.0
