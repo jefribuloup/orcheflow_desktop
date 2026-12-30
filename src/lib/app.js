@@ -1,5 +1,7 @@
 // Logika antarmuka OrcheFlow Desktop.
 
+import { t, bahasa, dariRust } from "./i18n.js";
+
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const { open } = window.__TAURI__.dialog;
@@ -17,7 +19,15 @@ try {
   pakaiGpu = localStorage.getItem("orcheflow-gpu") === "ya";
 } catch {}
 
-const status = (teks) => ($("status").textContent = teks);
+// Status disimpan sebagai fungsi agar ikut berganti saat bahasa diubah.
+let statusKini = () => t("status.memeriksa");
+const status = (teks) => {
+  statusKini = teks;
+  $("status").textContent = teks();
+};
+
+const angka = (nilai) =>
+  nilai.toLocaleString(bahasa === "en" ? "en-US" : "id-ID", { maximumFractionDigits: 2 });
 
 function buat(tag, teks = "", kelas = "") {
   const el = document.createElement(tag);
@@ -57,15 +67,15 @@ function siapkanGpu() {
 
   const lemah = daftar.length && daftar.every((nama) => /intel.*(uhd|hd) graphics/i.test(nama));
   $("ket-gpu").textContent = !daftar.length
-    ? "GPU tidak terdeteksi. Model berjalan di CPU."
-    : `Terdeteksi: ${daftar.join(", ")}.${lemah ? " GPU bawaan ini mungkin tidak lebih cepat daripada CPU." : ""}`;
+    ? t("gpu.tidak_ada")
+    : t("gpu.terdeteksi", { daftar: daftar.join(", ") }) + (lemah ? t("gpu.lemah") : "");
 
   kotak.onchange = () => {
     pakaiGpu = kotak.checked;
     try {
       localStorage.setItem("orcheflow-gpu", pakaiGpu ? "ya" : "tidak");
     } catch {}
-    if (berjalan) status("Jalankan ulang model untuk menerapkan pilihan GPU.");
+    if (berjalan) status(() => t("gpu.ulang"));
   };
 }
 
@@ -77,40 +87,34 @@ function tampilkanPerangkat() {
   }
 
   const data = [
-    ["Prosesor", `${hw.cpu} (${hw.core_fisik} core, ${hw.thread} thread)`],
-    ["RAM", `${hw.ram_total_gb} GB, kosong ${hw.ram_kosong_gb} GB`],
-    ["GPU", hw.gpu.join(", ") || "Tidak terdeteksi"],
-    ["Sisa disk", hw.disk_kosong_gb === null ? "Tidak terdeteksi" : `${hw.disk_kosong_gb} GB`],
+    [t("perangkat.prosesor"), `${hw.cpu} (${hw.core_fisik} core, ${hw.thread} thread)`],
+    ["RAM", t("perangkat.ram", { total: angka(hw.ram_total_gb), kosong: angka(hw.ram_kosong_gb) })],
+    ["GPU", hw.gpu.join(", ") || t("perangkat.tidak_terdeteksi")],
+    [t("perangkat.disk"), hw.disk_kosong_gb === null ? t("perangkat.tidak_terdeteksi") : `${angka(hw.disk_kosong_gb)} GB`],
   ];
   $("info-hardware").replaceChildren(
     ...data.flatMap(([nama, nilai]) => [buat("dt", nama, "opacity-70"), buat("dd", nilai)]),
   );
-  $("fitur").textContent = `Fitur offline: ${rekomendasi.fitur.join(", ")}.`;
+  $("fitur").textContent = t("perangkat.fitur", { daftar: rekomendasi.fitur.map(dariRust).join(", ") });
 }
-
-const LABEL_STATUS = {
-  disarankan: "Disarankan",
-  lambat: "Bisa, tapi lambat",
-  tidak_cocok: "Tidak cocok",
-};
 
 // Semua model boleh diunduh saat online. RAM hanya jadi peringatan.
 function barisKatalog(m, nama) {
   const ada = nama.includes(`${m.id}.gguf`);
   const online = navigator.onLine;
-  let label = "Unduh";
-  if (ada) label = "Terpasang";
-  else if (!m.disk_cukup) label = "Disk penuh";
-  else if (!online) label = "Perlu internet";
+  let label = t("tombol.unduh");
+  if (ada) label = t("tombol.terpasang");
+  else if (!m.disk_cukup) label = t("tombol.disk_penuh");
+  else if (!online) label = t("tombol.perlu_internet");
 
   const btn = tombol(label, (el) => {
     // Model yang tidak cocok perlu dua kali klik.
     if (m.status === "tidak_cocok" && el.dataset.yakin !== "ya") {
       el.dataset.yakin = "ya";
-      el.textContent = "Tetap unduh?";
+      el.textContent = t("tombol.tetap_unduh");
       setTimeout(() => {
         el.dataset.yakin = "";
-        el.textContent = "Unduh";
+        el.textContent = t("tombol.unduh");
       }, 4000);
       return;
     }
@@ -118,13 +122,13 @@ function barisKatalog(m, nama) {
   });
   btn.disabled ||= ada || !online || !m.disk_cukup;
 
-  const li = baris(m.nama, `${m.ukuran_gb} GB, lisensi ${m.lisensi}`, btn);
+  const li = baris(m.nama, t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi }), btn);
   li.firstElementChild.append(
-    buat("p", `${LABEL_STATUS[m.status]}. ${m.alasan}`, "text-sm font-semibold"),
+    buat("p", `${t(`label.${m.status}`)}. ${dariRust(m.alasan)}`, "text-sm font-semibold"),
   );
   if (m.status === "tidak_cocok" && m.disk_cukup) {
     li.firstElementChild.append(
-      buat("p", "Bisa diunduh, tetapi mungkin gagal atau membuat perangkat macet saat dijalankan.", "text-sm opacity-70"),
+      buat("p", t("model.risiko"), "text-sm opacity-70"),
     );
   }
   return li;
@@ -134,14 +138,11 @@ function barisKatalog(m, nama) {
 function tampilkanKoneksi() {
   let el = $("koneksi");
   if (!el) {
-    el = buat("p", "", "mt-auto px-3 text-xs font-semibold");
+    el = buat("p", "", "px-3 text-xs font-semibold");
     el.id = "koneksi";
     $("status").before(el);
-    $("status").style.marginTop = "4px";
   }
-  el.textContent = navigator.onLine
-    ? "● Online: unduhan tersedia"
-    : "○ Offline: gunakan model terpasang atau impor";
+  el.textContent = t(navigator.onLine ? "koneksi.online" : "koneksi.offline");
 }
 
 // Isi kelompok Offline di dropdown obrolan, lalu beri tahu chat.js.
@@ -160,11 +161,11 @@ function isiDropdownOffline() {
 function tampilkanModel() {
   const nama = terpasang.map((m) => m.nama_file);
 
-  $("judul-rekomendasi").textContent = "Semua model";
+  $("judul-rekomendasi").textContent = t("model.semua");
   const saran = rekomendasi.model.map((m) => barisKatalog(m, nama));
   if (rekomendasi.model.every((m) => m.status === "tidak_cocok")) {
     saran.unshift(
-      buat("li", "Belum ada model katalog yang cocok. Anda bisa mengimpor file GGUF yang lebih kecil.", "py-3"),
+      buat("li", t("model.tidak_ada_cocok"), "py-3"),
     );
   }
   $("daftar-model").replaceChildren(...saran);
@@ -173,13 +174,13 @@ function tampilkanModel() {
     const aktif = berjalan === m.nama_file;
     return baris(
       m.nama_file,
-      `${(m.ukuran_byte / 1024 ** 3).toFixed(2)} GB${aktif ? ", sedang berjalan" : ""}`,
-      tombol(aktif ? "Hentikan" : "Jalankan", () => (aktif ? hentikan() : jalankan(m.nama_file))),
-      tombol("Hapus", (el) => hapus(el, m.nama_file)),
+      `${angka(m.ukuran_byte / 1024 ** 3)} GB${aktif ? `, ${t("model.aktif")}` : ""}`,
+      tombol(t(aktif ? "tombol.hentikan" : "tombol.jalankan"), () => (aktif ? hentikan() : jalankan(m.nama_file))),
+      tombol(t("tombol.hapus"), (el) => hapus(el, m.nama_file)),
     );
   });
   $("model-terpasang").replaceChildren(
-    ...(milik.length ? milik : [buat("li", "Belum ada model. Unduh atau impor satu model.", "py-3")]),
+    ...(milik.length ? milik : [buat("li", t("model.kosong"), "py-3")]),
   );
 
   isiDropdownOffline();
@@ -194,67 +195,69 @@ async function kerjakan(pesan, tugas) {
   status(pesan);
   tampilkanModel();
   try {
-    status((await tugas()) ?? "Siap");
+    status((await tugas()) ?? (() => t("status.siap")));
   } catch (e) {
-    status(String(e));
+    status(() => dariRust(e));
   } finally {
     sibuk = false;
     $("progres").hidden = true;
     try {
       terpasang = await invoke("daftar_model");
     } catch (e) {
-      status(String(e));
+      status(() => dariRust(e));
     }
     tampilkanModel();
   }
 }
 
 const unduh = (model) =>
-  kerjakan(`Mengunduh ${model.nama}…`, async () => {
+  kerjakan(() => t("proses.mengunduh", { nama: model.nama }), async () => {
     $("progres-bar").removeAttribute("value");
-    $("progres-teks").textContent = "Menghubungi server…";
+    $("progres-teks").textContent = t("proses.menghubungi");
     $("progres").hidden = false;
     await invoke("unduh_model", { id: model.id });
-    return `${model.nama} selesai diunduh`;
+    return () => t("proses.selesai_unduh", { nama: model.nama });
   });
 
 const jalankan = (namaFile) =>
-  kerjakan("Memuat model…", async () => {
+  kerjakan(() => t("proses.memuat"), async () => {
     berjalan = null;
     await invoke("jalankan_model", { namaFile, gpu: pakaiGpu });
     berjalan = namaFile;
-    status("Menguji kecepatan…");
+    status(() => t("proses.uji"));
     const kecepatan = await invoke("uji_kecepatan");
     // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
-    const saran = kecepatan < 5 ? ". Terasa lambat, coba model yang lebih kecil" : "";
-    return `Model berjalan di ${pakaiGpu ? "GPU" : "CPU"}: ${kecepatan.toFixed(1)} token/detik${saran}`;
+    const alat = pakaiGpu ? "GPU" : "CPU";
+    return () =>
+      t("proses.kecepatan", { alat, angka: angka(Number(kecepatan.toFixed(1))) }) +
+      (kecepatan < 5 ? t("proses.lambat") : "");
   });
 
 const hentikan = () =>
-  kerjakan("Menghentikan model…", async () => {
+  kerjakan(() => t("proses.menghentikan"), async () => {
     await invoke("hentikan_model");
     berjalan = null;
-    return "Model dihentikan";
+    return () => t("proses.dihentikan");
   });
 
 // Klik pertama meminta konfirmasi, klik kedua menghapus.
 function hapus(el, namaFile) {
   if (el.dataset.yakin !== "ya") {
     el.dataset.yakin = "ya";
-    el.textContent = "Yakin hapus?";
+    el.textContent = t("tombol.yakin_hapus");
     setTimeout(() => {
       el.dataset.yakin = "";
-      el.textContent = "Hapus";
+      el.textContent = t("tombol.hapus");
     }, 4000);
     return;
   }
-  kerjakan("Menghapus model…", async () => {
+  kerjakan(() => t("proses.menghapus"), async () => {
     if (berjalan === namaFile) {
       await invoke("hentikan_model");
       berjalan = null;
     }
     await invoke("hapus_model", { namaFile });
-    return "Model dihapus";
+    return () => t("proses.dihapus");
   });
 }
 
@@ -264,9 +267,9 @@ async function impor() {
     filters: [{ name: "Model GGUF", extensions: ["gguf"] }],
   });
   if (!sumber) return;
-  await kerjakan("Mengimpor model…", async () => {
+  await kerjakan(() => t("proses.mengimpor"), async () => {
     await invoke("impor_model", { sumber });
-    return "Model diimpor";
+    return () => t("proses.diimpor");
   });
 }
 
@@ -276,6 +279,16 @@ window.jalankanLokal = async (namaFile) => {
   await jalankan(namaFile);
   return berjalan === namaFile;
 };
+
+// Gambar ulang teks buatan skrip saat bahasa diganti.
+window.addEventListener("bahasa-berubah", () => {
+  tampilkanKoneksi();
+  status(statusKini);
+  if (!rekomendasi) return;
+  tampilkanPerangkat();
+  siapkanGpu();
+  tampilkanModel();
+});
 
 async function mulai() {
   tampilkanKoneksi();
@@ -294,7 +307,7 @@ async function mulai() {
         $("progres-bar").value = persen;
         $("progres-teks").textContent = `${persen.toFixed(0)}% (${mb} MB)`;
       } else {
-        $("progres-teks").textContent = `${mb} MB diunduh`;
+        $("progres-teks").textContent = t("proses.diunduh", { mb });
       }
     });
     [rekomendasi, terpasang] = await Promise.all([
@@ -304,10 +317,10 @@ async function mulai() {
     tampilkanPerangkat();
     siapkanGpu();
     tampilkanModel();
-    $("btn-impor").addEventListener("click", () => impor().catch((e) => status(String(e))));
-    status("Siap");
+    $("btn-impor").addEventListener("click", () => impor().catch((e) => status(() => dariRust(e))));
+    status(() => t("status.siap"));
   } catch (e) {
-    status(`Gagal memuat: ${e}`);
+    status(() => t("status.gagal_memuat", { e: dariRust(e) }));
   }
 }
 
