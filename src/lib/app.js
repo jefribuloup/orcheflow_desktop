@@ -267,7 +267,7 @@ function barisOnline(m, nama) {
 
 function tampilkanJelajah() {
   $("jelajah-judul").textContent = teksJelajah("Cari model online sesuai perangkat", "Find online models for your device");
-  $("jelajah-kata").placeholder = teksJelajah("Misalnya qwen, gemma (boleh kosong)", "E.g. qwen, gemma (can be empty)");
+  $("jelajah-kata").placeholder = teksJelajah("Ketik nama model, misalnya qwen, gemma", "Type a model name, e.g. qwen, gemma");
   $("btn-jelajah").textContent = teksJelajah("Cari model", "Search models");
   $("btn-jelajah").disabled = mencari || !navigator.onLine;
   $("jelajah-status").textContent = statusJelajahKini();
@@ -279,6 +279,13 @@ function tampilkanJelajah() {
 async function cariOnline(peristiwa) {
   peristiwa.preventDefault();
   if (mencari) return;
+  const kata = $("jelajah-kata").value.trim();
+  if (!kata) {
+    hasilOnline = [];
+    statusJelajah(() => teksJelajah("Ketik kata kunci untuk mencari model.", "Type a keyword to search for models."));
+    tampilkanJelajah();
+    return;
+  }
   if (!navigator.onLine) {
     statusJelajah(() => teksJelajah("Offline. Pencarian butuh internet.", "Offline. Search needs internet."));
     return;
@@ -288,7 +295,7 @@ async function cariOnline(peristiwa) {
   statusJelajah(() => teksJelajah("Mencari di Hugging Face…", "Searching Hugging Face…"));
   tampilkanJelajah();
   try {
-    hasilOnline = await invoke("cari_model_online", { kata: $("jelajah-kata").value });
+    hasilOnline = await invoke("cari_model_online", { kata });
     const n = hasilOnline.length;
     statusJelajah(() =>
       n
@@ -398,6 +405,13 @@ async function mulai() {
   tampilkanKoneksi();
   tampilkanJelajah();
   $("form-jelajah").addEventListener("submit", cariOnline);
+  // Hapus hasil lama begitu kolom pencarian dikosongkan.
+  $("jelajah-kata").addEventListener("input", (e) => {
+    if (e.target.value.trim() || mencari) return;
+    hasilOnline = [];
+    statusJelajah(() => "");
+    tampilkanJelajah();
+  });
   for (const peristiwa of ["online", "offline"]) {
     window.addEventListener(peristiwa, () => {
       tampilkanKoneksi();
