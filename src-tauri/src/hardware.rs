@@ -1,7 +1,10 @@
 // Cek spesifikasi perangkat: CPU, RAM, GPU, dan sisa disk.
 // Dependensi: sysinfo 0.33, serde (fitur "derive").
 
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sysinfo::{Disks, System};
@@ -24,6 +27,13 @@ pub struct HardwareInfo {
 
 #[tauri::command]
 pub async fn cek_hardware() -> HardwareInfo {
+    // Deteksi bersifat blocking, jadi dijalankan di thread terpisah.
+    tauri::async_runtime::spawn_blocking(baca_hardware)
+        .await
+        .expect("deteksi perangkat gagal")
+}
+
+fn baca_hardware() -> HardwareInfo {
     let mut sys = System::new();
     sys.refresh_memory();
     sys.refresh_cpu_all();
@@ -76,11 +86,39 @@ fn jalankan(program: &str, argumen: &[&str]) -> Option<String> {
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
 
-    let hasil = cmd.output().ok()?;
-    hasil
-        .status
-        .success()
-        .then(|| String::from_utf8_lossy(&hasil.stdout).into_owned())
+    let mut anak = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+
+    // Baca keluaran di thread lain agar pipa tidak penuh.
+    let mut keluaran = anak.stdout.take()?;
+    let pembaca = thread::spawn(move || {
+        let mut isi = Vec::new();
+        let _ = keluaran.read_to_end(&mut isi);
+        isi
+    });
+
+    // PowerShell atau nvidia-smi bisa macet, jadi dibatasi 8 detik.
+    let mulai = Instant::now();
+    loop {
+        match anak.try_wait() {
+            Ok(Some(status)) if status.success() => break,
+            Ok(None) if mulai.elapsed() < Duration::from_secs(8) => {
+                thread::sleep(Duration::from_millis(50));
+            }
+            _ => {
+                let _ = anak.kill();
+                let _ = anak.wait();
+                return None;
+            }
+        }
+    }
+
+    let isi = pembaca.join().ok()?;
+    Some(String::from_utf8_lossy(&isi).into_owned())
 }
 
 fn daftar_gpu() -> Vec<String> {
