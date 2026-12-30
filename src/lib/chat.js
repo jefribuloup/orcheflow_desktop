@@ -203,6 +203,30 @@ async function kirim() {
   $("input-chat").focus();
 }
 
+// ---- Penjelasan saat model gagal dimuat ----
+
+// [pola penyebab, saran Indonesia, saran English]
+const SARAN = [
+  [/GPU/, "Matikan pilihan GPU di menu Perangkat, lalu jalankan lagi.", "Turn off the GPU option in the Device menu, then run it again."],
+  [/RAM|memor|habis|timed out/i, "Tutup aplikasi lain, atau pilih model yang lebih kecil di menu Model.", "Close other apps, or pick a smaller model in the Models menu."],
+  [/tidak ditemukan|not found/i, "Hapus model ini di menu Model, lalu unduh atau impor ulang.", "Delete this model in the Models menu, then download or import it again."],
+  [/llama-server/, "Komponen aplikasi bermasalah. Pasang ulang OrcheFlow dan periksa antivirus.", "An app component is broken. Reinstall OrcheFlow and check your antivirus."],
+];
+const SARAN_UMUM = [
+  null,
+  "Coba jalankan lagi, pilih model yang lebih kecil, atau pakai model cloud.",
+  "Try again, pick a smaller model, or use a cloud model.",
+];
+
+function pesanGagal(sebab) {
+  const [, id, en] = SARAN.find(([pola]) => pola.test(sebab)) ?? SARAN_UMUM;
+  return bahasa === "en"
+    ? `The model could not be loaded.\nCause: ${dariRust(sebab) || "unknown"}\nWhat to do: ${en}`
+    : `Model gagal dimuat.\nPenyebab: ${sebab || "tidak diketahui"}\nSolusi: ${id}`;
+}
+
+$("status-chat").classList.add("whitespace-pre-line");
+
 // ---- Ganti model di obrolan yang sama ----
 
 // Samakan dropdown dengan model yang sedang dipakai.
@@ -270,7 +294,9 @@ async function gantiModel(nilai) {
   memuat = false;
   $("pilih-model").disabled = false;
   $("btn-kirim").disabled = false;
-  status(() => t(berhasil ? "chat.model_siap" : "chat.model_gagal"));
+  // Penyebab kegagalan ditulis app.js di status menu samping.
+  const sebab = berhasil ? "" : $("status").textContent;
+  status(() => (berhasil ? t("chat.model_siap") : pesanGagal(sebab)));
   selaraskan();
 }
 
