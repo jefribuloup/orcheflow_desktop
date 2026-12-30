@@ -209,6 +209,7 @@ function barisModel(m) {
   tombol.type = "button";
   tombol.className = "tombol";
   tombol.textContent = t(aktif ? "cloud.dipakai" : "cloud.pakai");
+  tombol.dataset.ikon = aktif ? "terpasang" : "jalankan";
   tombol.disabled = aktif || !navigator.onLine;
   tombol.addEventListener("click", () => minta(`cloud:${id}`));
 
