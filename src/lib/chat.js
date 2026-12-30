@@ -7,8 +7,8 @@ const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 
-// Konteks model hanya 2048 token, jadi riwayat yang dikirim dibatasi.
-const BATAS_HURUF = 3000;
+// Konteks model 4096 token, jadi riwayat dibatasi agar tersisa ruang untuk jawaban.
+const BATAS_HURUF = 6000;
 const BATAS_HURUF_CLOUD = 20000; // Model cloud punya konteks lebih besar.
 const SISTEM = {
   role: "system",
@@ -101,9 +101,19 @@ function riwayatRingkas(batas) {
   const hasil = [];
   let total = 0;
   for (let i = riwayat.length - 1; i >= 0; i--) {
-    total += riwayat[i].content.length;
-    if (total > batas && hasil.length) break;
-    hasil.unshift(riwayat[i]);
+    const pesan = riwayat[i];
+    const sisa = batas - total;
+    total += pesan.content.length;
+    if (total > batas && hasil.length) {
+      // Jawaban terakhir terlalu panjang: kirim ujungnya agar bisa diteruskan.
+      if (hasil.length === 1 && pesan.role === "assistant" && i > 0 && sisa > 0) {
+        const tanya = riwayat[i - 1];
+        const ujung = pesan.content.slice(-Math.max(sisa - tanya.content.length, 1000));
+        hasil.unshift(tanya, { role: "assistant", content: ujung });
+      }
+      break;
+    }
+    hasil.unshift(pesan);
   }
   // Percakapan yang dikirim harus diawali pesan pengguna.
   while (hasil.length > 1 && hasil[0].role !== "user") hasil.shift();
