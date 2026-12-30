@@ -1,5 +1,7 @@
 // Obrolan OrcheFlow Desktop. Riwayat hanya disimpan di memori.
 
+import { t, dariRust } from "./i18n.js";
+
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
@@ -18,7 +20,12 @@ let jawaban = null; // { el, teks } selama model menjawab
 let memuat = false; // true saat model offline sedang dimuat
 let menunggu = null; // model cloud yang menunggu persetujuan
 
-const status = (teks) => ($("status-chat").textContent = teks);
+// Status disimpan sebagai fungsi agar ikut berganti saat bahasa diubah.
+let statusKini = () => "";
+const status = (teks) => {
+  statusKini = teks;
+  $("status-chat").textContent = teks();
+};
 
 // ---- Format Markdown sederhana ----
 // Teks model selalu dipasang lewat textContent, tidak pernah sebagai HTML.
@@ -73,8 +80,9 @@ function tampilkanPesan(peran, teks, model = "") {
   const li = document.createElement("li");
   const nama = document.createElement("p");
   const isi = document.createElement("div");
-  nama.textContent = peran === "user" ? "Anda" : model ? `OrcheFlow · ${model}` : "OrcheFlow";
+  nama.textContent = peran === "user" ? t("chat.anda") : model ? `OrcheFlow · ${model}` : "OrcheFlow";
   nama.className = "text-sm font-semibold";
+  if (peran === "user") nama.dataset.i18n = "chat.anda";
   isi.textContent = teks;
   isi.className = "whitespace-pre-wrap break-words";
   li.append(nama, isi);
@@ -118,7 +126,7 @@ async function kirim() {
   const cloud = window.modelCloud;
   const batas = cloud ? BATAS_HURUF_CLOUD : BATAS_HURUF;
   if (teks.length > batas) {
-    status(`Pesan terlalu panjang. Maksimal ${batas} huruf.`);
+    status(() => t("chat.terlalu_panjang", { batas }));
     return;
   }
 
@@ -131,7 +139,7 @@ async function kirim() {
   tampilkanPesan("user", teks);
   jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "" };
   setSibuk(true);
-  status("Sedang memproses, mohon tunggu…");
+  status(() => t("chat.memproses"));
 
   let galat = "";
   try {
@@ -146,13 +154,14 @@ async function kirim() {
 
   if (jawaban.teks) {
     riwayat.push({ role: "assistant", content: jawaban.teks });
-    status(galat);
+    status(() => dariRust(galat));
   } else {
     // Tidak ada jawaban: batalkan giliran ini dan kembalikan teks ke kotak isian.
     riwayat.pop();
-    jawaban.el.textContent = "(tidak ada jawaban)";
+    jawaban.el.textContent = t("chat.tanpa_jawaban");
+    jawaban.el.dataset.i18n = "chat.tanpa_jawaban";
     $("input-chat").value = teks;
-    status(galat);
+    status(() => dariRust(galat));
   }
   jawaban = null;
   setSibuk(false);
@@ -188,13 +197,13 @@ function pakaiCloud(cloud) {
   window.modelCloud = cloud;
   tutupKonfirmasi();
   window.dispatchEvent(new Event("sumber-berubah"));
-  status(`Model diganti: ${cloud.model}`);
+  status(() => t("chat.diganti", { model: cloud.model }));
 }
 
 async function gantiModel(nilai) {
   $("tab-chat").checked = true;
   if (jawaban || memuat) {
-    status("Tunggu proses selesai, atau tekan Berhenti dulu.");
+    status(() => t("chat.tunggu"));
     if (!memuat) selaraskan();
     return;
   }
@@ -221,12 +230,12 @@ async function gantiModel(nilai) {
   memuat = true;
   $("pilih-model").disabled = true;
   $("btn-kirim").disabled = true;
-  status("Memuat model di perangkat, mohon tunggu…");
+  status(() => t("chat.memuat_lokal"));
   const berhasil = await window.jalankanLokal(nilai.slice(6));
   memuat = false;
   $("pilih-model").disabled = false;
   $("btn-kirim").disabled = false;
-  status(berhasil ? "Model siap." : "Model gagal dimuat. Lihat pesan di menu samping.");
+  status(() => t(berhasil ? "chat.model_siap" : "chat.model_gagal"));
   selaraskan();
 }
 
@@ -235,7 +244,7 @@ async function mulai() {
     if (!jawaban) return;
     jawaban.teks += payload;
     formatTeks(jawaban.el, jawaban.teks);
-    status("Sedang menjawab…");
+    status(() => t("chat.menjawab"));
     gulirKeBawah();
   });
 
@@ -253,8 +262,8 @@ async function mulai() {
   });
 
   $("btn-stop").addEventListener("click", () => {
-    status("Menghentikan…");
-    invoke(window.modelCloud ? "hentikan_jawaban_cloud" : "hentikan_jawaban").catch((e) => status(String(e)));
+    status(() => t("chat.menghentikan"));
+    invoke(window.modelCloud ? "hentikan_jawaban_cloud" : "hentikan_jawaban").catch((e) => status(() => dariRust(e)));
   });
 
   $("pilih-model").addEventListener("change", (e) => gantiModel(e.target.value));
@@ -267,11 +276,13 @@ async function mulai() {
   const kosongkan = () => {
     riwayat = [];
     $("daftar-chat").replaceChildren();
-    status("");
+    status(() => "");
     tutupKonfirmasi();
   };
   $("btn-baru").addEventListener("click", kosongkan);
 
 }
 
-mulai().catch((e) => status(`Obrolan gagal dimuat: ${e}`));
+window.addEventListener("bahasa-berubah", () => status(statusKini));
+
+mulai().catch((e) => status(() => t("chat.gagal", { e: dariRust(e) })));
