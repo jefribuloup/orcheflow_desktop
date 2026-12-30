@@ -1,8 +1,20 @@
 # OrcheFlow Desktop
 
-Aplikasi desktop **Agentic AI Workflow** yang dapat berjalan offline, termasuk di perangkat tanpa GPU dengan RAM 8 GB. Dibangun dengan Tauri.
+OrcheFlow Desktop: aplikasi AI chat desktop yang berjalan offline maupun online, dengan rekomendasi model sesuai spesifikasi perangkat.
 
-> **Status:** tahap perencanaan. Fitur, struktur folder, dan perintah di bawah adalah rancangan.
+> **Status:** dalam pengembangan.
+
+## Fitur saat ini
+
+- Cek spesifikasi perangkat dan rekomendasi model.
+- Cari, unduh, impor, dan hapus model GGUF.
+- Obrolan offline lewat llama.cpp.
+- Obrolan online lewat OpenRouter, Google Gemini, atau NVIDIA (perlu API key).
+- Tema terang/gelap/sistem dan dua bahasa (Indonesia/English).
+
+## Rencana
+
+Agentic AI Workflow: pemakaian alat (berkas dan dokumen), alur kerja multi-langkah, dan persetujuan pengguna sebelum tindakan berisiko.
 
 ## Tujuan
 
@@ -48,7 +60,7 @@ Periksa ulang lisensi di halaman resmi setiap model sebelum rilis.
 - **llama.cpp** untuk menjalankan model bahasa (format GGUF)
 - **whisper.cpp** untuk transkripsi suara
 
-## Struktur folder
+## Struktur folder (rancangan awal)
 
 ```
 orcheflow-desktop/
@@ -86,10 +98,11 @@ orcheflow-desktop/
 
 ## Menjalankan
 
-Perintah ini berlaku setelah kerangka proyek dibuat.
+Unduh `llama-server` sekali sebelum menjalankan aplikasi.
 
 ```bash
 npm install
+powershell -ExecutionPolicy Bypass -File scripts\unduh-binaries.ps1
 npm run tauri dev
 ```
 
@@ -118,13 +131,13 @@ Model disimpan di folder data aplikasi pada komputer pengguna.
 
 ## Tahapan
 
-- [ ] Kerangka Tauri dan antarmuka dari prototipe
+- [x] Kerangka Tauri dan antarmuka dari prototipe
 - [ ] Bundel Tailwind dan font agar tidak memakai CDN
-- [ ] Cek spesifikasi dan rekomendasi model
-- [ ] Unduh dan impor model
-- [ ] Chat offline
+- [x] Cek spesifikasi dan rekomendasi model
+- [x] Unduh dan impor model
+- [x] Chat offline
 - [ ] Ringkasan dokumen dan OCR
 - [ ] Transkripsi audio
 - [ ] Mode online untuk fitur berat
 
-© 2026 LONTARA ACCA SYSTEMS. All rights reserved
+© 2026 PT. Lontara Acca Systems. All rights reserved
