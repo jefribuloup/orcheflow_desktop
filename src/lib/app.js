@@ -36,8 +36,20 @@ function buat(tag, teks = "", kelas = "") {
   return el;
 }
 
+// Ikon (digambar oleh input.css) dipilih dari kunci teks tombol.
+const IKON = {
+  "tombol.unduh": "unduh",
+  "tombol.tetap_unduh": "unduh",
+  "tombol.terpasang": "terpasang",
+  "tombol.jalankan": "jalankan",
+  "tombol.hentikan": "hentikan",
+  "tombol.hapus": "hapus",
+};
+
 function tombol(teks, aksi) {
   const el = buat("button", teks, "tombol");
+  const kunci = Object.keys(IKON).find((k) => t(k) === teks);
+  if (kunci) el.dataset.ikon = IKON[kunci];
   el.type = "button";
   el.disabled = sibuk;
   el.addEventListener("click", () => aksi(el));
