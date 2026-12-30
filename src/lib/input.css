@@ -47,14 +47,14 @@ body {
 .merek img { width: 32px; height: 32px; flex-shrink: 0; }
 .menu { padding: 10px 14px; border-radius: 10px; color: var(--redup); cursor: pointer; }
 .menu:hover { color: var(--teks); background: var(--latar); }
-.kaki { margin-top: auto; display: grid; gap: 8px; }
-#status { padding: 10px 12px; border-radius: 10px; background: var(--latar); color: var(--redup); font-size: 12px; line-height: 1.5; }
+.kaki { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#status { padding: 10px 12px; border-radius: 10px; background: var(--latar); color: var(--redup); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 
 #tab-model:checked ~ .app label[for="tab-model"],
 #tab-chat:checked ~ .app label[for="tab-chat"],
 #tab-cloud:checked ~ .app label[for="tab-cloud"],
 #tab-setelan:checked ~ .app label[for="tab-setelan"],
-#tab-perangkat:checked ~ .app label[for="tab-perangkat"] { background: var(--aksen-lembut); color: var(--aksen); font-weight: 600; }
+#tab-perangkat:checked ~ .app label[for="tab-perangkat"] { background: var(--latar); color: var(--teks); font-weight: 600; box-shadow: inset 3px 0 0 var(--aksen); }
 #tab-model:focus-visible ~ .app label[for="tab-model"],
 #tab-chat:focus-visible ~ .app label[for="tab-chat"],
 #tab-cloud:focus-visible ~ .app label[for="tab-cloud"],
@@ -76,10 +76,11 @@ body {
 /* ---- Tombol ---- */
 .tombol {
   cursor: pointer; white-space: nowrap;
-  padding: 8px 18px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0;
+  padding: 5px 12px; border-radius: 999px;
   border: 1px solid var(--aksen);
   background: var(--aksen); color: var(--di-aksen);
-  font-size: 14px; font-weight: 600;
+  font-size: 12.5px; font-weight: 600;
 }
 .tombol:hover { filter: brightness(1.1); }
 .tombol:disabled { cursor: not-allowed; background: transparent; border-color: var(--garis); color: var(--redup); filter: none; }
@@ -123,7 +124,7 @@ progress { width: 100%; height: 8px; accent-color: var(--aksen); }
 /* ---- Saklar tema dan bahasa ---- */
 .saklar { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--latar); }
 .saklar button { flex: 1; padding: 4px 0; border-radius: 999px; font-size: 12px; color: var(--redup); cursor: pointer; }
-.saklar button[aria-pressed="true"] { background: var(--panel); color: var(--aksen); font-weight: 600; box-shadow: 0 0 0 1px var(--garis); }
+.saklar button[aria-pressed="true"] { background: var(--panel); color: var(--teks); font-weight: 600; box-shadow: 0 0 0 1px var(--garis); }
 .saklar button:focus-visible { outline: 2px solid var(--aksen); }
 .versi { text-align: center; font-size: 11px; color: var(--redup); }
 
@@ -135,3 +136,17 @@ progress { width: 100%; height: 8px; accent-color: var(--aksen); }
 .v-setelan .saklar { background: var(--panel); }
 .v-setelan .saklar button { padding: 8px 0; font-size: 14px; }
 .v-setelan .saklar button[aria-pressed="true"] { background: var(--latar); }
+
+/* ---- Ikon tombol: <button data-ikon="..."> ---- */
+.tombol[data-ikon]::before { content: ""; width: 13px; height: 13px; flex-shrink: 0; background: currentColor; mask: var(--ikon) center / contain no-repeat; }
+.tombol[data-ikon="unduh"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%204v11M7%2010l5%205%205-5M5%2020h14%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="impor"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2015V4M7%209l5-5%205%205M5%2020h14%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="jalankan"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%205l12%207-12%207z%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="hentikan"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="hapus"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="terpasang"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012l5%205%209-10%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="baru"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14M5%2012h14%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="kirim"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2012l16-8-6%2016-3-6z%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="cari"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226%22/%3E%3Cpath%20d%3D%22M16%2016l4%204%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="muat"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012a8%208%200%201%201-2.3-5.6M20%204v5h-5%22/%3E%3C/svg%3E"); }
+.tombol[data-ikon="perangkat"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2212%22%20rx%3D%222%22/%3E%3Cpath%20d%3D%22M8%2021h8%22/%3E%3C/svg%3E"); }
