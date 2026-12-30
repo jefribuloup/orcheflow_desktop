@@ -26,6 +26,57 @@ function labelTetap() {
   document.querySelector('label[for="cloud-cari"]').textContent = t("cloud.cari");
 }
 
+// ---- API key milik pengguna dan filter gratis ----
+
+const HALAMAN_KUNCI = {
+  openrouter: "https://openrouter.ai/keys",
+  gemini: "https://aistudio.google.com/apikey",
+  nvidia: "https://build.nvidia.com",
+};
+
+function buat(tag, kelas) {
+  const el = document.createElement(tag);
+  el.className = kelas;
+  return el;
+}
+
+const info = buat("div", "mt-3 rounded-xl border border-garis px-4 py-3 text-sm dark:border-white/10");
+const infoBiaya = buat("p", "font-medium");
+const infoKunci = buat("p", "mt-1 opacity-70 select-text break-all");
+info.append(infoBiaya, infoKunci);
+$("form-cloud").before(info);
+
+const labelGratis = buat("label", "mt-3 flex cursor-pointer items-center gap-2 text-sm");
+const cekGratis = buat("input", "size-4");
+cekGratis.type = "checkbox";
+cekGratis.checked = true;
+const teksGratis = buat("span", "");
+labelGratis.append(cekGratis, teksGratis);
+$("form-cloud").after(labelGratis);
+
+// OpenRouter menandai model gratis di id. Gemini tidak memberi data harga, jadi diperkirakan dari nama.
+function gratis({ id }) {
+  if (sumber.penyedia === "openrouter") return id.endsWith(":free") || id === "openrouter/free";
+  if (sumber.penyedia === "gemini") return /flash|gemma/.test(id) && !/image|tts|live|audio/.test(id);
+  return true; // NVIDIA: hanya uji coba, tidak disaring
+}
+
+const tersaring = () => (cekGratis.checked ? daftar.filter(gratis) : daftar);
+
+function tampilkanInfo() {
+  const penyedia = $("cloud-penyedia").value;
+  infoBiaya.textContent = pilih(
+    "Ingin memakai model berbayar? Silakan gunakan API key Anda sendiri. Kami tidak menyediakan API key, dan biaya ditagih langsung oleh penyedia kepada Anda.",
+    "Want to use paid models? Bring your own API key. We do not provide API keys, and the provider bills you directly.",
+  );
+  infoKunci.textContent = pilih("Buat API key di: ", "Create an API key at: ") + HALAMAN_KUNCI[penyedia];
+  teksGratis.textContent =
+    penyedia === "gemini"
+      ? pilih("Gratis saja (perkiraan, cek halaman harga Google)", "Free only (estimate, check Google pricing)")
+      : pilih("Gratis saja (kuota terbatas)", "Free only (limited quota)");
+  labelGratis.hidden = penyedia === "nvidia";
+}
+
 // ---- Narasi fungsi model ----
 // Disusun dari data API. Nama model dipakai sebagai petunjuk tambahan.
 
@@ -104,7 +155,9 @@ function tampilkanSumber() {
 // Isi kelompok Online di dropdown obrolan, lalu beri tahu chat.js.
 function isiDropdownOnline() {
   $("grup-online").replaceChildren(
-    ...daftar.map(({ id }) => {
+    ...daftar
+      .filter((m) => !cekGratis.checked || gratis(m) || window.modelCloud?.model === m.id)
+      .map(({ id }) => {
       const opsi = document.createElement("option");
       opsi.value = `cloud:${id}`;
       opsi.textContent = `${id} (${NAMA_PENYEDIA[sumber.penyedia]})`;
@@ -167,7 +220,7 @@ function tampilkanDaftar() {
   if (!sumber) return;
   const cari = $("cloud-cari").value.trim().toLowerCase();
   // Bisa dicari lewat nama maupun fungsinya, misalnya "kode" atau "gambar".
-  const cocok = daftar.filter((m) => `${m.id} ${m.nama ?? ""} ${narasi(m)}`.toLowerCase().includes(cari));
+  const cocok = tersaring().filter((m) => `${m.id} ${m.nama ?? ""} ${narasi(m)}`.toLowerCase().includes(cari));
   $("daftar-cloud").replaceChildren(...cocok.slice(0, BATAS_TAMPIL).map(barisModel));
   if (!navigator.onLine) return;
   status(() =>
@@ -209,8 +262,13 @@ $("form-cloud").addEventListener("submit", (e) => {
 $("cloud-penyedia").addEventListener("change", () => {
   $("cloud-kunci").value = "";
   reset();
+  tampilkanInfo();
 });
 $("cloud-cari").addEventListener("input", tampilkanDaftar);
+cekGratis.addEventListener("change", () => {
+  tampilkanDaftar();
+  if (sumber) isiDropdownOnline();
+});
 $("btn-pakai-lokal").addEventListener("click", () => minta(""));
 window.addEventListener("sumber-berubah", () => {
   tampilkanSumber();
@@ -218,6 +276,7 @@ window.addEventListener("sumber-berubah", () => {
 });
 window.addEventListener("bahasa-berubah", () => {
   labelTetap();
+  tampilkanInfo();
   tampilkanSumber();
   status(statusKini);
   tampilkanDaftar();
@@ -225,5 +284,6 @@ window.addEventListener("bahasa-berubah", () => {
 window.addEventListener("online", tampilkanKoneksi);
 window.addEventListener("offline", tampilkanKoneksi);
 labelTetap();
+tampilkanInfo();
 tampilkanSumber();
 tampilkanKoneksi();
