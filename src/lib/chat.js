@@ -218,14 +218,36 @@ const SARAN_UMUM = [
   "Try again, pick a smaller model, or use a cloud model.",
 ];
 
-function pesanGagal(sebab) {
-  const [, id, en] = SARAN.find(([pola]) => pola.test(sebab)) ?? SARAN_UMUM;
-  return bahasa === "en"
-    ? `The model could not be loaded.\nCause: ${dariRust(sebab) || "unknown"}\nWhat to do: ${en}`
-    : `Model gagal dimuat.\nPenyebab: ${sebab || "tidak diketahui"}\nSolusi: ${id}`;
+// Popup detail: ringkasan di obrolan, penjelasan lengkap dibuka lewat tombol Detail.
+const popup = elemen("dialog", "", "m-auto w-full max-w-md rounded-2xl border border-garis bg-white p-5 text-neutral-900 backdrop:bg-black/50 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100");
+const popupJudul = elemen("h3", "", "text-base font-semibold");
+const popupSebab = elemen("p", "", "mt-3 text-sm break-words");
+const popupSaran = elemen("p", "", "mt-3 text-sm break-words");
+const popupTutup = elemen("button", "", "tombol mt-4");
+popupTutup.type = "button";
+popupTutup.addEventListener("click", () => popup.close());
+popup.append(popupJudul, popupSebab, popupSaran, popupTutup);
+document.body.append(popup);
+
+const btnDetail = elemen("button", "Detail", "ml-2 cursor-pointer font-semibold underline");
+btnDetail.type = "button";
+let sebabGagal = "";
+
+function isiPopup() {
+  const en = bahasa === "en";
+  const [, id, inggris] = SARAN.find(([pola]) => pola.test(sebabGagal)) ?? SARAN_UMUM;
+  // Buang kalimat pembuka yang sama dengan judul popup.
+  const sebab = dariRust(sebabGagal).replace(/^(Model gagal dimuat|Model failed to load)\.\s*/, "");
+  popupJudul.textContent = en ? "The model could not be loaded" : "Model gagal dimuat";
+  popupSebab.textContent = `${en ? "Cause" : "Penyebab"}: ${sebab || (en ? "unknown" : "tidak diketahui")}`;
+  popupSaran.textContent = `${en ? "What to do" : "Solusi"}: ${en ? inggris : id}`;
+  popupTutup.textContent = en ? "Close" : "Tutup";
 }
 
-$("status-chat").classList.add("whitespace-pre-line");
+btnDetail.addEventListener("click", () => {
+  isiPopup();
+  popup.showModal();
+});
 
 // ---- Ganti model di obrolan yang sama ----
 
@@ -296,7 +318,11 @@ async function gantiModel(nilai) {
   $("btn-kirim").disabled = false;
   // Penyebab kegagalan ditulis app.js di status menu samping.
   const sebab = berhasil ? "" : $("status").textContent;
-  status(() => (berhasil ? t("chat.model_siap") : pesanGagal(sebab)));
+  sebabGagal = sebab;
+  status(() =>
+    berhasil ? t("chat.model_siap") : bahasa === "en" ? "Model failed to load." : "Model gagal dimuat.",
+  );
+  if (!berhasil) $("status-chat").append(btnDetail);
   selaraskan();
 }
 
@@ -346,7 +372,10 @@ async function mulai() {
 
 window.addEventListener("bahasa-berubah", () => {
   const tampil = !btnOffline.hidden;
+  const adaDetail = btnDetail.isConnected;
   status(statusKini);
+  if (adaDetail) $("status-chat").append(btnDetail);
+  if (popup.open) isiPopup();
   btnOffline.textContent = labelOffline();
   btnOffline.hidden = !tampil;
 });
