@@ -10,8 +10,8 @@ use crate::hardware::cek_hardware;
 
 const API: &str = "https://huggingface.co/api/models";
 // Hanya penerbit yang dikenal, agar pengguna tidak mengunduh file sembarangan.
-pub const PENERBIT: [&str; 5] = ["unsloth", "ggml-org", "Qwen", "google", "LiquidAI"];
-const MAKS_PERIKSA: usize = 30;
+pub const PENERBIT: [&str; 6] = ["unsloth", "ggml-org", "Qwen", "google", "LiquidAI", "nvidia"];
+const MAKS_PERIKSA: usize = 60;
 
 #[derive(Serialize)]
 pub struct ModelOnline {
@@ -22,7 +22,7 @@ pub struct ModelOnline {
     ram_min_gb: f64,
     lisensi: String,
     unduhan: u64,
-    /// "disarankan" atau "lambat". Model yang tidak muat tidak ditampilkan.
+    /// "disarankan", "lambat", atau "tidak_cocok" (hanya saat memakai kata kunci).
     status: &'static str,
 }
 
@@ -62,6 +62,8 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
     let hw = cek_hardware().await;
     let klien = reqwest::Client::new();
     let kata = kata.trim();
+    // Dengan kata kunci, semua hasil ditampilkan. Tanpa kata kunci, hanya yang muat.
+    let tampil_semua = !kata.is_empty();
 
     let daftar = join_all(PENERBIT.iter().map(|penerbit| {
         let klien = &klien;
@@ -85,7 +87,7 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
         }
     }
 
-    // Saring lebih awal model yang jelas terlalu besar (sekitar 0,6 GB per miliar parameter).
+    // Tanpa kata kunci, saring lebih awal model yang jelas terlalu besar.
     let mut calon: Vec<Value> = daftar
         .into_iter()
         .filter_map(Result::ok)
@@ -94,7 +96,8 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
         .filter(|m| {
             let repo = m["id"].as_str().unwrap_or("");
             let terkunci = !matches!(m["gated"], Value::Null | Value::Bool(false));
-            !terkunci && parameter_miliar(repo).is_some_and(|p| p * 0.6 + 1.5 <= hw.ram_total_gb)
+            !terkunci
+                && (tampil_semua || parameter_miliar(repo).is_some_and(|p| p * 0.6 + 1.5 <= hw.ram_total_gb))
         })
         .collect();
     calon.sort_by_key(|m| std::cmp::Reverse(m["downloads"].as_u64().unwrap_or(0)));
@@ -105,19 +108,22 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
         async move {
             let repo = m["id"].as_str()?;
             let pohon = ambil(klien, &format!("{API}/{repo}/tree/main"), &[]).await.ok()?;
-            // Ambil satu file Q4_K_M atau Q4_0 yang utuh.
-            let file = pohon.as_array()?.iter().find(|f| {
-                let p = f["path"].as_str().unwrap_or("").to_ascii_lowercase();
-                p.ends_with(".gguf")
-                    && (p.contains("q4_k_m") || p.contains("q4_0"))
-                    && !p.contains("mmproj")
-                    && !p.contains("-of-")
-                    && !p.contains('/')
+            // Ambil satu file utuh, utamakan Q4_K_M.
+            let file = ["q4_k_m", "q4_0", "q4_k_s", "q5_k_m", "q8_0"].iter().find_map(|jenis| {
+                pohon.as_array()?.iter().find(|f| {
+                    let p = f["path"].as_str().unwrap_or("").to_ascii_lowercase();
+                    p.ends_with(".gguf")
+                        && p.contains(*jenis)
+                        && !p.contains("mmproj")
+                        && !p.contains("-of-")
+                        && !p.contains('/')
+                })
             })?;
             let nama = file["path"].as_str()?.to_string();
             let ukuran = file["size"].as_u64()? as f64 / 1024f64.powi(3);
             let ram_min = ukuran + 1.5;
-            if hw.ram_total_gb < ram_min {
+            let muat = hw.ram_total_gb >= ram_min;
+            if !muat && !tampil_semua {
                 return None;
             }
             let lisensi = m["tags"]
@@ -133,13 +139,26 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
                 ram_min_gb: bulat(ram_min),
                 lisensi,
                 unduhan: m["downloads"].as_u64().unwrap_or(0),
-                status: if hw.ram_kosong_gb < ukuran + 0.5 { "lambat" } else { "disarankan" },
+                status: if !muat {
+                    "tidak_cocok"
+                } else if hw.ram_kosong_gb < ukuran + 0.5 {
+                    "lambat"
+                } else {
+                    "disarankan"
+                },
             })
         }
     }))
     .await;
 
     let mut hasil: Vec<ModelOnline> = hasil.into_iter().flatten().collect();
-    hasil.sort_by_key(|m| (m.status != "disarankan", std::cmp::Reverse(m.unduhan)));
+    hasil.sort_by_key(|m| {
+        let urutan = match m.status {
+            "disarankan" => 0,
+            "lambat" => 1,
+            _ => 2,
+        };
+        (urutan, std::cmp::Reverse(m.unduhan))
+    });
     Ok(hasil)
 }
