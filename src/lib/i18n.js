@@ -183,6 +183,10 @@ const DARI_RUST = [
   [/^Gagal terhubung: (.*)$/, "Connection failed: $1"],
   [/^Daftar model tidak terbaca$/, "Could not read the model list"],
   [/^Koneksi terputus: (.*)$/, "Connection lost: $1"],
+  [/^Memori model penuh\..*$/, 'Model memory is full. Type "continue" to carry on.'],
+  [/^Gagal menghubungi Hugging Face: (.*)$/, "Could not reach Hugging Face: $1"],
+  [/^Repo model tidak valid$/, "Invalid model repository"],
+  [/^Sumber model tidak diizinkan$/, "Model source is not allowed"],
 ];
 
 function ambil(kunci, bawaan) {
@@ -225,6 +229,7 @@ function terapkanBahasa() {
     el.title = t(el.dataset.i18nTitle);
     el.setAttribute("aria-label", el.title);
   }
+  document.getElementById("progres-bar")?.setAttribute("aria-label", bahasa === "en" ? "Download progress" : "Progres unduhan");
   // Teks layar obrolan kosong dipakai oleh CSS.
   document.documentElement.style.setProperty("--teks-kosong", JSON.stringify(t("chat.kosong")));
 }
