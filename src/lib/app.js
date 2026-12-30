@@ -219,15 +219,23 @@ const unduh = (model) =>
     return () => t("proses.selesai_unduh", { nama: model.nama });
   });
 
+// Hasil uji kecepatan per model dan alat, berlaku selama aplikasi terbuka.
+const hasilUji = new Map();
+
 const jalankan = (namaFile) =>
   kerjakan(() => t("proses.memuat"), async () => {
     berjalan = null;
     await invoke("jalankan_model", { namaFile, gpu: pakaiGpu });
     berjalan = namaFile;
-    status(() => t("proses.uji"));
-    const kecepatan = await invoke("uji_kecepatan");
-    // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
     const alat = pakaiGpu ? "GPU" : "CPU";
+    const kunci = `${alat}:${namaFile}`;
+    let kecepatan = hasilUji.get(kunci);
+    if (kecepatan === undefined) {
+      status(() => t("proses.uji"));
+      kecepatan = await invoke("uji_kecepatan");
+      hasilUji.set(kunci, kecepatan);
+    }
+    // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
     return () =>
       t("proses.kecepatan", { alat, angka: angka(Number(kecepatan.toFixed(1))) }) +
       (kecepatan < 5 ? t("proses.lambat") : "");
