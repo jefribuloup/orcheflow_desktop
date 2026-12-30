@@ -2,6 +2,7 @@
 
 mod cloud;
 mod hardware;
+mod jelajah;
 mod models;
 mod recommend;
 mod runtime;
@@ -18,6 +19,8 @@ pub fn run() {
             recommend::rekomendasi_model,
             models::daftar_model,
             models::unduh_model,
+            models::unduh_model_online,
+            jelajah::cari_model_online,
             models::impor_model,
             models::hapus_model,
             runtime::jalankan_model,
