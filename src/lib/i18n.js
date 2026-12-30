@@ -162,6 +162,7 @@ const DARI_RUST = [
   [/^Model dengan nama ini sudah ada$/, "A model with this name already exists"],
   [/^Gagal menyalin: (.*)$/, "Copy failed: $1"],
   [/^Belum ada model yang berjalan$/, "No model is running"],
+  [/^Memori model penuh\. Ketik "lanjutkan" untuk meneruskan\.$/, 'Model memory is full. Type "continue" to carry on.'],
   [/^Model gagal dimuat\. RAM mungkin tidak cukup\.(.*)$/, "Model failed to load. There may not be enough RAM. Try turning off the GPU if it is on."],
   [/^Pemuatan model dibatalkan.*$/, "Model loading was cancelled"],
   [/^File model tidak ditemukan$/, "Model file not found"],
