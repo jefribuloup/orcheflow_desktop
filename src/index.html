@@ -5,16 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OrcheFlow Desktop</title>
   <link rel="stylesheet" href="assets/app.css">
+  <script type="module" src="lib/i18n.js"></script>
   <script type="module" src="lib/app.js"></script>
   <script type="module" src="lib/cloud.js"></script>
   <script type="module" src="lib/chat.js"></script>
-  <style>
-    #tab-cloud:checked ~ .app label[for="tab-cloud"] { background: var(--aksen-lembut); color: var(--aksen); font-weight: 600; }
-    #tab-cloud:focus-visible ~ .app label[for="tab-cloud"] { outline: 2px solid var(--aksen); }
-    #tab-cloud:checked ~ .app .v-cloud { display: block; }
-    .isian { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--garis); background: var(--panel); color: var(--teks); }
-    #daftar-cloud { display: grid; gap: 8px; margin-top: 12px; }
-  </style>
 </head>
 <body>
   <!-- Pilihan halaman, diatur sepenuhnya lewat CSS. -->
@@ -25,17 +19,29 @@
 
   <div class="app">
     <aside class="sisi">
-      <h1 class="merek">OrcheFlow</h1>
-      <label for="tab-chat" class="menu">Obrolan</label>
-      <label for="tab-model" class="menu">Model</label>
-      <label for="tab-cloud" class="menu">Cloud</label>
-      <label for="tab-perangkat" class="menu">Perangkat</label>
-      <p id="status" role="status" aria-live="polite">Memeriksa perangkat…</p>
+      <h1 class="merek"><img src="assets/logo.png" alt="" width="32" height="32">OrcheFlow</h1>
+      <label for="tab-chat" class="menu" data-i18n="menu.obrolan">Obrolan</label>
+      <label for="tab-model" class="menu" data-i18n="menu.model">Model</label>
+      <label for="tab-cloud" class="menu" data-i18n="menu.cloud">Cloud</label>
+      <label for="tab-perangkat" class="menu" data-i18n="menu.perangkat">Perangkat</label>
+      <div class="kaki">
+        <p id="status" role="status" aria-live="polite" data-i18n="status.memeriksa">Memeriksa perangkat…</p>
+        <div class="saklar" role="group" data-i18n-title="tema.label">
+          <button type="button" data-tema="terang" data-i18n-title="tema.terang">☀</button>
+          <button type="button" data-tema="gelap" data-i18n-title="tema.gelap">☾</button>
+          <button type="button" data-tema="sistem" data-i18n-title="tema.sistem">◐</button>
+        </div>
+        <div class="saklar" role="group" data-i18n-title="bahasa.label">
+          <button type="button" data-bahasa="id" title="Indonesia">ID</button>
+          <button type="button" data-bahasa="en" title="English">EN</button>
+        </div>
+        <p class="versi">OrcheFlow Desktop v0.1.0</p>
+      </div>
     </aside>
 
     <main class="isi">
       <section class="halaman v-model" aria-labelledby="judul-rekomendasi">
-        <h2 id="judul-rekomendasi">Model untuk perangkat Anda</h2>
+        <h2 id="judul-rekomendasi" data-i18n="model.semua">Model untuk perangkat Anda</h2>
 
         <div id="progres" hidden>
           <p id="progres-teks" class="text-sm"></p>
@@ -43,34 +49,34 @@
         </div>
 
         <div class="kepala mt-7 mb-3">
-          <h3 style="margin: 0">Model terpasang</h3>
-          <button id="btn-impor" type="button" class="tombol">Impor dari file</button>
+          <h3 style="margin: 0" data-i18n="model.terpasang">Model terpasang</h3>
+          <button id="btn-impor" type="button" class="tombol" data-i18n="model.impor">Impor dari file</button>
         </div>
         <ul id="model-terpasang"></ul>
 
-        <h3>Katalog</h3>
+        <h3 data-i18n="model.katalog">Katalog</h3>
         <ul id="daftar-model"></ul>
       </section>
 
       <section id="bagian-chat" class="halaman v-chat" aria-labelledby="judul-chat">
         <div class="kepala">
-          <h2 id="judul-chat">Obrolan</h2>
-          <button id="btn-baru" type="button" class="tombol">Obrolan baru</button>
+          <h2 id="judul-chat" data-i18n="menu.obrolan">Obrolan</h2>
+          <button id="btn-baru" type="button" class="tombol" data-i18n="chat.baru">Obrolan baru</button>
         </div>
-        <p class="catatan">Jalankan model di menu Model, atau pilih model di menu Cloud. Jawaban AI bisa keliru, periksa kembali.</p>
+        <p class="catatan" data-i18n="chat.catatan">Jalankan model di menu Model, atau pilih model di menu Cloud. Jawaban AI bisa keliru, periksa kembali.</p>
         <label class="mt-2 flex items-center gap-3">
-          <span class="text-sm font-semibold">Model</span>
+          <span class="text-sm font-semibold" data-i18n="chat.model">Model</span>
           <select id="pilih-model" class="isian" style="max-width: 460px">
-            <option value="">Pilih model…</option>
-            <optgroup id="grup-offline" label="Offline (di perangkat)"></optgroup>
-            <optgroup id="grup-online" label="Online (cloud)"></optgroup>
+            <option value="" data-i18n="chat.pilih">Pilih model…</option>
+            <optgroup id="grup-offline" label="Offline (di perangkat)" data-i18n-label="chat.offline"></optgroup>
+            <optgroup id="grup-online" label="Online (cloud)" data-i18n-label="chat.online"></optgroup>
           </select>
         </label>
         <div id="konfirmasi-cloud" class="mt-2 rounded-xl border border-garis p-3 text-sm dark:border-white/10" hidden>
-          <p>Obrolan ini, termasuk jawaban dari model perangkat, akan dikirim ke penyedia cloud. Lanjutkan?</p>
+          <p data-i18n="chat.konfirmasi">Obrolan ini, termasuk jawaban dari model perangkat, akan dikirim ke penyedia cloud. Lanjutkan?</p>
           <div class="mt-2 flex gap-2">
-            <button id="btn-setuju-cloud" type="button" class="tombol">Lanjutkan</button>
-            <button id="btn-batal-cloud" type="button" class="tombol">Batal</button>
+            <button id="btn-setuju-cloud" type="button" class="tombol" data-i18n="chat.lanjutkan">Lanjutkan</button>
+            <button id="btn-batal-cloud" type="button" class="tombol" data-i18n="chat.batal">Batal</button>
           </div>
         </div>
         <p id="model-aktif" class="catatan font-semibold">Sumber jawaban: model di perangkat</p>
@@ -79,22 +85,22 @@
         <p id="status-chat" role="status"></p>
 
         <form id="form-chat">
-          <label for="input-chat" class="sr-only">Pesan</label>
-          <textarea id="input-chat" rows="2" required placeholder="Tulis pesan, Enter untuk kirim"></textarea>
-          <button id="btn-stop" type="button" class="tombol" hidden>Berhenti</button>
-          <button id="btn-kirim" type="submit" class="tombol">Kirim</button>
+          <label for="input-chat" class="sr-only" data-i18n="chat.pesan">Pesan</label>
+          <textarea id="input-chat" rows="2" required placeholder="Tulis pesan, Enter untuk kirim" data-i18n-placeholder="chat.tulis"></textarea>
+          <button id="btn-stop" type="button" class="tombol" hidden data-i18n="chat.berhenti">Berhenti</button>
+          <button id="btn-kirim" type="submit" class="tombol" data-i18n="chat.kirim">Kirim</button>
         </form>
       </section>
 
       <section class="halaman v-cloud" aria-labelledby="judul-cloud">
         <div class="kepala">
-          <h2 id="judul-cloud">Model cloud</h2>
-          <button id="btn-pakai-lokal" type="button" class="tombol" disabled>Pakai model perangkat</button>
+          <h2 id="judul-cloud" data-i18n="cloud.judul">Model cloud</h2>
+          <button id="btn-pakai-lokal" type="button" class="tombol" disabled data-i18n="cloud.pakai_lokal">Pakai model perangkat</button>
         </div>
-        <p class="catatan mt-1">Tanpa unduh dan tidak terbatas RAM. Isi obrolan dikirim ke penyedia, dan sebagian model berbayar.</p>
+        <p class="catatan mt-1" data-i18n="cloud.catatan">Tanpa unduh dan tidak terbatas RAM. Isi obrolan dikirim ke penyedia, dan sebagian model berbayar.</p>
 
         <form id="form-cloud" class="mt-4 grid gap-3">
-          <label>Penyedia
+          <label><span data-i18n="cloud.penyedia">Penyedia</span>
             <select id="cloud-penyedia" class="isian mt-1">
               <option value="openrouter">OpenRouter</option>
               <option value="gemini">Google Gemini</option>
@@ -102,19 +108,19 @@
             </select>
           </label>
           <label>API key
-            <input id="cloud-kunci" type="password" class="isian mt-1" autocomplete="off" required placeholder="Tidak disimpan setelah aplikasi ditutup">
+            <input id="cloud-kunci" type="password" class="isian mt-1" autocomplete="off" required placeholder="Tidak disimpan setelah aplikasi ditutup" data-i18n-placeholder="cloud.kunci">
           </label>
-          <div><button id="btn-muat-cloud" type="submit" class="tombol">Muat model</button></div>
+          <div><button id="btn-muat-cloud" type="submit" class="tombol" data-i18n="cloud.muat">Muat model</button></div>
         </form>
 
         <p id="cloud-status" role="status" class="catatan mt-3"></p>
         <label class="sr-only" for="cloud-cari">Cari model</label>
-        <input id="cloud-cari" type="search" class="isian mt-2" placeholder="Cari model…" hidden>
+        <input id="cloud-cari" type="search" class="isian mt-2" placeholder="Cari model…" data-i18n-placeholder="cloud.cari" hidden>
         <ul id="daftar-cloud"></ul>
       </section>
 
       <section class="halaman v-perangkat" aria-labelledby="judul-perangkat">
-        <h2 id="judul-perangkat">Perangkat Anda</h2>
+        <h2 id="judul-perangkat" data-i18n="perangkat.judul">Perangkat Anda</h2>
         <ol id="tangga-kelas">
           <li data-kelas="lite" class="anak-tangga h-12">Lite</li>
           <li data-kelas="standar" class="anak-tangga h-16">Standar</li>
@@ -124,10 +130,10 @@
         <dl id="info-hardware"></dl>
         <p id="fitur"></p>
 
-        <h3>Akselerasi GPU</h3>
+        <h3 data-i18n="gpu.judul">Akselerasi GPU</h3>
         <label class="flex cursor-pointer items-center gap-3">
           <input id="pakai-gpu" type="checkbox" class="size-5 accent-red-600" disabled>
-          <span>Gunakan GPU saat menjalankan model</span>
+          <span data-i18n="gpu.pakai">Gunakan GPU saat menjalankan model</span>
         </label>
         <p id="ket-gpu" class="mt-2 text-sm opacity-70"></p>
       </section>
