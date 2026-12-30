@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
 
@@ -31,28 +32,76 @@ fn pesan_galat(status: reqwest::StatusCode) -> String {
     }
 }
 
+// Data model apa adanya dari penyedia. Narasinya disusun di antarmuka.
+#[derive(Serialize)]
+pub struct ModelCloud {
+    id: String,
+    nama: Option<String>,
+    deskripsi: Option<String>,
+    konteks: Option<u64>,
+    masukan: Vec<String>,
+    keluaran: Vec<String>,
+    kemampuan: Vec<String>,
+}
+
+fn daftar_teks(nilai: &Value) -> Vec<String> {
+    nilai
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .unwrap_or_default()
+}
+
 #[tauri::command]
-pub async fn daftar_model_cloud(penyedia: String, kunci: String) -> Result<Vec<String>, String> {
-    let respons = reqwest::Client::new()
-        .get(format!("{}/models", alamat(&penyedia)?))
-        .bearer_auth(kunci.trim())
+pub async fn daftar_model_cloud(penyedia: String, kunci: String) -> Result<Vec<ModelCloud>, String> {
+    let klien = reqwest::Client::new();
+    // Endpoint asli Gemini memberi deskripsi, endpoint format OpenAI tidak.
+    let gemini = penyedia == "gemini";
+    let permintaan = if gemini {
+        klien
+            .get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")
+            .header("x-goog-api-key", kunci.trim())
+    } else {
+        klien
+            .get(format!("{}/models", alamat(&penyedia)?))
+            .bearer_auth(kunci.trim())
+    };
+    let respons = permintaan
         .timeout(Duration::from_secs(30))
         .send()
         .await
         .map_err(|e| format!("Gagal terhubung: {e}"))?;
+    // Gemini membalas 400 untuk API key yang salah.
+    if gemini && respons.status().as_u16() == 400 {
+        return Err("API key ditolak. Periksa kembali key Anda.".into());
+    }
     if !respons.status().is_success() {
         return Err(pesan_galat(respons.status()));
     }
 
     let data: Value = respons.json().await.map_err(|e| e.to_string())?;
-    let mut hasil: Vec<String> = data["data"]
+    let mut hasil: Vec<ModelCloud> = data[if gemini { "models" } else { "data" }]
         .as_array()
         .ok_or("Daftar model tidak terbaca")?
         .iter()
-        .filter_map(|m| m["id"].as_str())
-        .map(|id| id.trim_start_matches("models/").to_string())
+        .filter_map(|m| {
+            let id = m[if gemini { "name" } else { "id" }].as_str()?;
+            let teks = |kolom: &str| m[kolom].as_str().map(String::from);
+            Some(ModelCloud {
+                id: id.trim_start_matches("models/").to_string(),
+                nama: teks(if gemini { "displayName" } else { "name" }),
+                deskripsi: teks("description"),
+                konteks: m[if gemini { "inputTokenLimit" } else { "context_length" }].as_u64(),
+                masukan: daftar_teks(&m["architecture"]["input_modalities"]),
+                keluaran: daftar_teks(&m["architecture"]["output_modalities"]),
+                kemampuan: daftar_teks(&m[if gemini {
+                    "supportedGenerationMethods"
+                } else {
+                    "supported_parameters"
+                }]),
+            })
+        })
         .collect();
-    hasil.sort();
+    hasil.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(hasil)
 }
 
