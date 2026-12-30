@@ -16,6 +16,7 @@ pub fn run() {
         .manage(runtime::Runtime::default())
         .invoke_handler(tauri::generate_handler![
             hardware::cek_hardware,
+            hardware::cek_pemakaian,
             recommend::rekomendasi_model,
             models::daftar_model,
             models::unduh_model,
