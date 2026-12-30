@@ -16,6 +16,7 @@
   <input type="radio" name="tab" id="tab-chat" class="sr-only">
   <input type="radio" name="tab" id="tab-cloud" class="sr-only">
   <input type="radio" name="tab" id="tab-perangkat" class="sr-only">
+  <input type="radio" name="tab" id="tab-setelan" class="sr-only">
 
   <div class="app">
     <aside class="sisi">
@@ -24,17 +25,9 @@
       <label for="tab-model" class="menu" data-i18n="menu.model">Model</label>
       <label for="tab-cloud" class="menu" data-i18n="menu.cloud">Cloud</label>
       <label for="tab-perangkat" class="menu" data-i18n="menu.perangkat">Perangkat</label>
+      <label for="tab-setelan" class="menu" data-i18n="menu.setelan">Pengaturan</label>
       <div class="kaki">
         <p id="status" role="status" aria-live="polite" data-i18n="status.memeriksa">Memeriksa perangkat…</p>
-        <div class="saklar" role="group" data-i18n-title="tema.label">
-          <button type="button" data-tema="terang" data-i18n-title="tema.terang">☀</button>
-          <button type="button" data-tema="gelap" data-i18n-title="tema.gelap">☾</button>
-          <button type="button" data-tema="sistem" data-i18n-title="tema.sistem">◐</button>
-        </div>
-        <div class="saklar" role="group" data-i18n-title="bahasa.label">
-          <button type="button" data-bahasa="id" title="Indonesia">ID</button>
-          <button type="button" data-bahasa="en" title="English">EN</button>
-        </div>
         <p class="versi">OrcheFlow Desktop v0.1.0</p>
       </div>
     </aside>
@@ -126,6 +119,23 @@
         <label class="sr-only" for="cloud-cari">Cari model</label>
         <input id="cloud-cari" type="search" class="isian mt-2" placeholder="Cari model…" data-i18n-placeholder="cloud.cari" hidden>
         <ul id="daftar-cloud"></ul>
+      </section>
+
+      <section class="halaman v-setelan" aria-labelledby="judul-setelan">
+        <h2 id="judul-setelan" data-i18n="menu.setelan">Pengaturan</h2>
+
+        <h3 data-i18n="tema.label">Tema</h3>
+        <div class="saklar max-w-sm" role="group" data-i18n-title="tema.label">
+          <button type="button" data-tema="terang" data-i18n="tema.terang">Terang</button>
+          <button type="button" data-tema="gelap" data-i18n="tema.gelap">Gelap</button>
+          <button type="button" data-tema="sistem" data-i18n="tema.sistem">Sistem</button>
+        </div>
+
+        <h3 data-i18n="bahasa.label">Bahasa</h3>
+        <div class="saklar max-w-sm" role="group" data-i18n-title="bahasa.label">
+          <button type="button" data-bahasa="id">Indonesia</button>
+          <button type="button" data-bahasa="en">English</button>
+        </div>
       </section>
 
       <section class="halaman v-perangkat" aria-labelledby="judul-perangkat">
