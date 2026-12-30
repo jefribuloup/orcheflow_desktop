@@ -183,6 +183,7 @@ function tampilkanModel() {
     ...(milik.length ? milik : [buat("li", t("model.kosong"), "py-3")]),
   );
 
+  tampilkanJelajah();
   isiDropdownOffline();
   $("btn-impor").disabled = sibuk;
   $("pakai-gpu").disabled = sibuk || !rekomendasi.hardware.gpu.some((n) => !/basic (display|render)/i.test(n));
@@ -216,6 +217,100 @@ const unduh = (model) =>
     $("progres-teks").textContent = t("proses.menghubungi");
     $("progres").hidden = false;
     await invoke("unduh_model", { id: model.id });
+    return () => t("proses.selesai_unduh", { nama: model.nama });
+  });
+
+// --- Pencarian model online (Hugging Face) ---
+
+let hasilOnline = [];
+let mencari = false;
+let statusJelajahKini = () => "";
+
+const statusJelajah = (teks) => {
+  statusJelajahKini = teks;
+  $("jelajah-status").textContent = teks();
+};
+
+// Teks bagian pencarian, ikut bahasa yang dipilih.
+const teksJelajah = (id, en) => (bahasa === "en" ? en : id);
+
+function barisOnline(m, nama) {
+  const ada = nama.includes(m.file);
+  const disk = rekomendasi.hardware.disk_kosong_gb;
+  const diskCukup = disk === null || disk >= m.ukuran_gb;
+  let label = t("tombol.unduh");
+  if (ada) label = t("tombol.terpasang");
+  else if (!diskCukup) label = t("tombol.disk_penuh");
+  else if (!navigator.onLine) label = t("tombol.perlu_internet");
+
+  const btn = tombol(label, () => unduhOnline(m));
+  btn.disabled ||= ada || !navigator.onLine || !diskCukup;
+
+  const li = baris(
+    m.nama,
+    `${m.repo} · ${t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi })}`,
+    btn,
+  );
+  li.firstElementChild.append(
+    buat(
+      "p",
+      `${t(`label.${m.status}`)}. ` +
+        teksJelajah(
+          `Butuh RAM sekitar ${angka(m.ram_min_gb)} GB, ${angka(m.unduhan)} unduhan.`,
+          `Needs about ${angka(m.ram_min_gb)} GB RAM, ${angka(m.unduhan)} downloads.`,
+        ),
+      "text-sm font-semibold",
+    ),
+  );
+  return li;
+}
+
+function tampilkanJelajah() {
+  $("jelajah-judul").textContent = teksJelajah("Cari model online sesuai perangkat", "Find online models for your device");
+  $("jelajah-kata").placeholder = teksJelajah("Misalnya qwen, gemma (boleh kosong)", "E.g. qwen, gemma (can be empty)");
+  $("btn-jelajah").textContent = teksJelajah("Cari model", "Search models");
+  $("btn-jelajah").disabled = mencari || !navigator.onLine;
+  $("jelajah-status").textContent = statusJelajahKini();
+  if (!rekomendasi) return;
+  const nama = terpasang.map((m) => m.nama_file);
+  $("daftar-online").replaceChildren(...hasilOnline.map((m) => barisOnline(m, nama)));
+}
+
+async function cariOnline(peristiwa) {
+  peristiwa.preventDefault();
+  if (mencari) return;
+  if (!navigator.onLine) {
+    statusJelajah(() => teksJelajah("Offline. Pencarian butuh internet.", "Offline. Search needs internet."));
+    return;
+  }
+  mencari = true;
+  hasilOnline = [];
+  statusJelajah(() => teksJelajah("Mencari di Hugging Face…", "Searching Hugging Face…"));
+  tampilkanJelajah();
+  try {
+    hasilOnline = await invoke("cari_model_online", { kata: $("jelajah-kata").value });
+    const n = hasilOnline.length;
+    statusJelajah(() =>
+      n
+        ? teksJelajah(`${n} model cocok untuk perangkat ini.`, `${n} models fit this device.`)
+        : teksJelajah("Tidak ada model yang cocok. Coba kata kunci lain.", "No matching models. Try another keyword."),
+    );
+  } catch (e) {
+    statusJelajah(() => dariRust(e));
+  } finally {
+    mencari = false;
+    tampilkanJelajah();
+  }
+}
+
+const unduhOnline = (model) =>
+  kerjakan(() => t("proses.mengunduh", { nama: model.nama }), async () => {
+    $("progres-bar").removeAttribute("value");
+    $("progres-teks").textContent = t("proses.menghubungi");
+    $("progres").hidden = false;
+    // Progres ada di bagian atas halaman, sedangkan tombol ini di bawahnya.
+    $("progres").scrollIntoView({ block: "nearest" });
+    await invoke("unduh_model_online", { repo: model.repo, file: model.file });
     return () => t("proses.selesai_unduh", { nama: model.nama });
   });
 
@@ -292,6 +387,7 @@ window.jalankanLokal = async (namaFile) => {
 window.addEventListener("bahasa-berubah", () => {
   tampilkanKoneksi();
   status(statusKini);
+  tampilkanJelajah();
   if (!rekomendasi) return;
   tampilkanPerangkat();
   siapkanGpu();
@@ -300,9 +396,12 @@ window.addEventListener("bahasa-berubah", () => {
 
 async function mulai() {
   tampilkanKoneksi();
+  tampilkanJelajah();
+  $("form-jelajah").addEventListener("submit", cariOnline);
   for (const peristiwa of ["online", "offline"]) {
     window.addEventListener(peristiwa, () => {
       tampilkanKoneksi();
+      tampilkanJelajah();
       if (rekomendasi) tampilkanModel();
     });
   }
