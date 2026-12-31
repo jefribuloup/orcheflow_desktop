@@ -112,6 +112,44 @@ function tampilkanPerangkat() {
 
 // Nama file model yang sedang diunduh, untuk animasi pada tombolnya.
 let sedangUnduh = null;
+// Rincian unduhan untuk bar di halaman Model dan di menu samping.
+let unduhan = null; // { nama, persen, mb }
+
+// Kotak unduhan di menu samping, dibuat sekali.
+function kotakUnduhan() {
+  let kotak = $("unduhan-sisi");
+  if (!kotak) {
+    kotak = buat("div", "", "mt-2 px-3");
+    kotak.id = "unduhan-sisi";
+    const bar = buat("progress");
+    bar.max = 100;
+    kotak.append(buat("p", "", "text-xs break-all"), bar);
+    $("status").after(kotak);
+  }
+  return kotak;
+}
+
+function tampilkanUnduhan() {
+  const kotak = kotakUnduhan();
+  kotak.hidden = !unduhan;
+  $("progres").hidden = !unduhan;
+  if (!unduhan) return;
+
+  const { nama, persen, mb } = unduhan;
+  const rincian =
+    persen !== null ? `${persen.toFixed(0)}% (${mb} MB)` : mb !== null ? `${mb} MB` : t("proses.menghubungi");
+  const teks = `${t("proses.mengunduh", { nama }).replace(/…$/, "")} · ${rincian}`;
+
+  for (const [label, bar] of [
+    [$("progres-teks"), $("progres-bar")],
+    [kotak.firstElementChild, kotak.lastElementChild],
+  ]) {
+    label.textContent = teks;
+    bar.setAttribute("aria-label", teks);
+    if (persen === null) bar.removeAttribute("value");
+    else bar.value = persen;
+  }
+}
 
 function tandaiUnduh(btn, namaFile) {
   if (sedangUnduh !== namaFile) return;
@@ -144,7 +182,7 @@ function barisKatalog(m, nama) {
     }
     unduh(m);
   });
-  btn.disabled ||= ada || !online || !m.disk_cukup;
+  btn.disabled = ada || !online || !m.disk_cukup || sedangUnduh !== null;
   tandaiUnduh(btn, `${m.id}.gguf`);
 
   const li = baris(m.nama, t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi }), btn);
@@ -226,7 +264,6 @@ async function kerjakan(pesan, tugas) {
     status(() => dariRust(e));
   } finally {
     sibuk = false;
-    $("progres").hidden = true;
     try {
       terpasang = await invoke("daftar_model");
     } catch (e) {
@@ -236,27 +273,36 @@ async function kerjakan(pesan, tugas) {
   }
 }
 
-// Tandai file yang diunduh selama pekerjaan berlangsung.
-async function denganAnimasi(namaFile, pesan, tugas) {
-  if (sibuk) return;
+// Unduhan berjalan di latar: obrolan dan menjalankan model tetap bisa dipakai.
+async function unduhDiLatar(namaFile, nama, perintah, argumen) {
+  if (sedangUnduh) return;
   sedangUnduh = namaFile;
-  await kerjakan(pesan, async () => {
-    try {
-      return await tugas();
-    } finally {
-      sedangUnduh = null;
-    }
-  });
+  unduhan = { nama, persen: null, mb: null };
+  tampilkanUnduhan();
+  tampilkanModel();
+
+  let hasil;
+  try {
+    await invoke(perintah, argumen);
+    hasil = () => t("proses.selesai_unduh", { nama });
+  } catch (e) {
+    hasil = () => `${nama}: ${dariRust(e)}`;
+  }
+
+  sedangUnduh = null;
+  unduhan = null;
+  tampilkanUnduhan();
+  try {
+    terpasang = await invoke("daftar_model");
+  } catch (e) {
+    hasil = () => dariRust(e);
+  }
+  status(hasil);
+  tampilkanModel();
 }
 
 const unduh = (model) =>
-  denganAnimasi(`${model.id}.gguf`, () => t("proses.mengunduh", { nama: model.nama }), async () => {
-    $("progres-bar").removeAttribute("value");
-    $("progres-teks").textContent = t("proses.menghubungi");
-    $("progres").hidden = false;
-    await invoke("unduh_model", { id: model.id });
-    return () => t("proses.selesai_unduh", { nama: model.nama });
-  });
+  unduhDiLatar(`${model.id}.gguf`, model.nama, "unduh_model", { id: model.id });
 
 // --- Pencarian model online (Hugging Face) ---
 
@@ -282,7 +328,7 @@ function barisOnline(m, nama) {
   else if (!navigator.onLine) label = t("tombol.perlu_internet");
 
   const btn = tombol(label, () => unduhOnline(m));
-  btn.disabled ||= ada || !navigator.onLine || !diskCukup;
+  btn.disabled = ada || !navigator.onLine || !diskCukup || sedangUnduh !== null;
   tandaiUnduh(btn, m.file);
 
   const li = baris(
@@ -351,13 +397,7 @@ async function cariOnline(peristiwa) {
 }
 
 const unduhOnline = (model) =>
-  denganAnimasi(model.file, () => t("proses.mengunduh", { nama: model.nama }), async () => {
-    $("progres-bar").removeAttribute("value");
-    $("progres-teks").textContent = t("proses.menghubungi");
-    $("progres").hidden = false;
-    await invoke("unduh_model_online", { repo: model.repo, file: model.file });
-    return () => t("proses.selesai_unduh", { nama: model.nama });
-  });
+  unduhDiLatar(model.file, model.nama, "unduh_model_online", { repo: model.repo, file: model.file });
 
 // Hasil uji kecepatan per model dan alat, berlaku selama aplikasi terbuka.
 const hasilUji = new Map();
@@ -432,6 +472,7 @@ window.jalankanLokal = async (namaFile) => {
 window.addEventListener("bahasa-berubah", () => {
   tampilkanKoneksi();
   status(statusKini);
+  tampilkanUnduhan();
   tampilkanJelajah();
   if (!rekomendasi) return;
   tampilkanPerangkat();
@@ -441,6 +482,7 @@ window.addEventListener("bahasa-berubah", () => {
 
 async function mulai() {
   tampilkanKoneksi();
+  tampilkanUnduhan();
   tampilkanJelajah();
   $("form-jelajah").addEventListener("submit", cariOnline);
   // Hapus hasil lama begitu kolom pencarian dikosongkan.
@@ -459,15 +501,11 @@ async function mulai() {
   }
   try {
     await listen("progres-unduh", ({ payload }) => {
+      if (!unduhan) return;
       const { diterima, total } = payload;
-      const mb = (diterima / 1024 ** 2).toFixed(0);
-      if (total) {
-        const persen = (diterima / total) * 100;
-        $("progres-bar").value = persen;
-        $("progres-teks").textContent = `${persen.toFixed(0)}% (${mb} MB)`;
-      } else {
-        $("progres-teks").textContent = t("proses.diunduh", { mb });
-      }
+      unduhan.mb = (diterima / 1024 ** 2).toFixed(0);
+      unduhan.persen = total ? (diterima / total) * 100 : null;
+      tampilkanUnduhan();
     });
     [rekomendasi, terpasang] = await Promise.all([
       invoke("rekomendasi_model"),
