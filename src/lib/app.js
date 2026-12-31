@@ -110,6 +110,18 @@ function tampilkanPerangkat() {
   $("fitur").textContent = t("perangkat.fitur", { daftar: rekomendasi.fitur.map(dariRust).join(", ") });
 }
 
+// Nama file model yang sedang diunduh, untuk animasi pada tombolnya.
+let sedangUnduh = null;
+
+function tandaiUnduh(btn, namaFile) {
+  if (sedangUnduh !== namaFile) return;
+  btn.textContent = bahasa === "en" ? "Downloading" : "Mengunduh";
+  delete btn.dataset.ikon;
+  btn.classList.add("memuat");
+  btn.setAttribute("aria-busy", "true");
+  btn.disabled = true;
+}
+
 // Semua model boleh diunduh saat online. RAM hanya jadi peringatan.
 function barisKatalog(m, nama) {
   const ada = nama.includes(`${m.id}.gguf`);
@@ -133,6 +145,7 @@ function barisKatalog(m, nama) {
     unduh(m);
   });
   btn.disabled ||= ada || !online || !m.disk_cukup;
+  tandaiUnduh(btn, `${m.id}.gguf`);
 
   const li = baris(m.nama, t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi }), btn);
   li.firstElementChild.append(
@@ -223,8 +236,21 @@ async function kerjakan(pesan, tugas) {
   }
 }
 
+// Tandai file yang diunduh selama pekerjaan berlangsung.
+async function denganAnimasi(namaFile, pesan, tugas) {
+  if (sibuk) return;
+  sedangUnduh = namaFile;
+  await kerjakan(pesan, async () => {
+    try {
+      return await tugas();
+    } finally {
+      sedangUnduh = null;
+    }
+  });
+}
+
 const unduh = (model) =>
-  kerjakan(() => t("proses.mengunduh", { nama: model.nama }), async () => {
+  denganAnimasi(`${model.id}.gguf`, () => t("proses.mengunduh", { nama: model.nama }), async () => {
     $("progres-bar").removeAttribute("value");
     $("progres-teks").textContent = t("proses.menghubungi");
     $("progres").hidden = false;
@@ -257,6 +283,7 @@ function barisOnline(m, nama) {
 
   const btn = tombol(label, () => unduhOnline(m));
   btn.disabled ||= ada || !navigator.onLine || !diskCukup;
+  tandaiUnduh(btn, m.file);
 
   const li = baris(
     m.nama,
@@ -281,6 +308,7 @@ function tampilkanJelajah() {
   $("jelajah-judul").textContent = teksJelajah("Cari model online sesuai perangkat", "Find online models for your device");
   $("jelajah-kata").placeholder = teksJelajah("Ketik nama model, misalnya qwen, gemma", "Type a model name, e.g. qwen, gemma");
   $("btn-jelajah").textContent = teksJelajah("Cari model", "Search models");
+  $("label-sub-cari").textContent = teksJelajah("Cari model", "Search models");
   $("btn-jelajah").disabled = mencari || !navigator.onLine;
   $("jelajah-status").textContent = statusJelajahKini();
   if (!rekomendasi) return;
@@ -323,12 +351,10 @@ async function cariOnline(peristiwa) {
 }
 
 const unduhOnline = (model) =>
-  kerjakan(() => t("proses.mengunduh", { nama: model.nama }), async () => {
+  denganAnimasi(model.file, () => t("proses.mengunduh", { nama: model.nama }), async () => {
     $("progres-bar").removeAttribute("value");
     $("progres-teks").textContent = t("proses.menghubungi");
     $("progres").hidden = false;
-    // Progres ada di bagian atas halaman, sedangkan tombol ini di bawahnya.
-    $("progres").scrollIntoView({ block: "nearest" });
     await invoke("unduh_model_online", { repo: model.repo, file: model.file });
     return () => t("proses.selesai_unduh", { nama: model.nama });
   });
