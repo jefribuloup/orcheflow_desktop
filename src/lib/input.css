@@ -150,3 +150,30 @@ progress { width: 100%; height: 8px; accent-color: var(--aksen); }
 .tombol[data-ikon="cari"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226%22/%3E%3Cpath%20d%3D%22M16%2016l4%204%22/%3E%3C/svg%3E"); }
 .tombol[data-ikon="muat"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012a8%208%200%201%201-2.3-5.6M20%204v5h-5%22/%3E%3C/svg%3E"); }
 .tombol[data-ikon="perangkat"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2212%22%20rx%3D%222%22/%3E%3Cpath%20d%3D%22M8%2021h8%22/%3E%3C/svg%3E"); }
+
+/* ---- Tab di halaman Model ---- */
+.subtab { display: flex; gap: 4px; margin: 18px 0; border-bottom: 1px solid var(--garis); }
+.subtab label { padding: 8px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--redup); font-size: 14px; font-weight: 600; cursor: pointer; }
+.subtab label:hover { color: var(--teks); }
+.panel { display: none; }
+.panel h3 { margin-top: 0; }
+#sub-cari:checked ~ .p-cari,
+#sub-pasang:checked ~ .p-pasang,
+#sub-katalog:checked ~ .p-katalog { display: block; }
+#sub-cari:checked ~ .subtab label[for="sub-cari"],
+#sub-pasang:checked ~ .subtab label[for="sub-pasang"],
+#sub-katalog:checked ~ .subtab label[for="sub-katalog"] { color: var(--aksen); border-bottom-color: var(--aksen); }
+#sub-cari:focus-visible ~ .subtab label[for="sub-cari"],
+#sub-pasang:focus-visible ~ .subtab label[for="sub-pasang"],
+#sub-katalog:focus-visible ~ .subtab label[for="sub-katalog"] { outline: 2px solid var(--aksen); }
+#daftar-online > li { padding: 16px 18px; background: var(--panel); border: 1px solid var(--garis); border-radius: 14px; }
+
+/* ---- Progres unduhan menempel saat digulir ---- */
+/* top negatif mengimbangi padding atas .halaman. */
+.lengket { position: sticky; top: -28px; z-index: 5; padding: 10px 0; background: var(--latar); border-bottom: 1px solid var(--garis); }
+
+/* ---- Animasi pada tombol yang sedang mengunduh ---- */
+.tombol.memuat { display: inline-flex; align-items: center; gap: 8px; }
+.tombol.memuat::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: putar 0.7s linear infinite; }
+@keyframes putar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tombol.memuat::before { animation-duration: 2s; } }
