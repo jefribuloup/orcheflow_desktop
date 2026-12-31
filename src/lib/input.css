@@ -1,5 +1,6 @@
-@import "tailwindcss";
-@source "..";
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./*.js";
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
@@ -196,3 +197,6 @@ progress { width: 100%; height: 8px; accent-color: var(--aksen); }
 .saran-logo { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--garis); font-size: 12px; font-weight: 700; }
 .saran-logo img { width: 18px; height: 18px; object-fit: contain; }
 .saran-pemilik { margin-left: auto; color: var(--redup); font-size: 12px; }
+
+/* ---- Radio penggerak tab selalu tersembunyi ---- */
+input[type="radio"][name="tab"], input[type="radio"][name="sub"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
