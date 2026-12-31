@@ -36,28 +36,43 @@
       <section class="halaman v-model" aria-labelledby="judul-rekomendasi">
         <h2 id="judul-rekomendasi" data-i18n="model.semua">Model untuk perangkat Anda</h2>
 
-        <div id="progres" hidden>
+        <!-- Menempel di atas saat halaman digulir. -->
+        <div id="progres" class="lengket" hidden>
           <p id="progres-teks" class="text-sm"></p>
           <progress id="progres-bar" max="100" aria-label="Progres unduhan"></progress>
         </div>
 
-        <div class="kepala mt-7 mb-3">
-          <h3 style="margin: 0" data-i18n="model.terpasang">Model terpasang</h3>
-          <button id="btn-impor" data-ikon="impor" type="button" class="tombol" data-i18n="model.impor">Impor dari file</button>
+        <input type="radio" name="sub" id="sub-cari" class="sr-only">
+        <input type="radio" name="sub" id="sub-pasang" class="sr-only" checked>
+        <input type="radio" name="sub" id="sub-katalog" class="sr-only">
+
+        <div class="subtab">
+          <label for="sub-cari" id="label-sub-cari">Cari model</label>
+          <label for="sub-pasang" data-i18n="model.terpasang">Model terpasang</label>
+          <label for="sub-katalog" data-i18n="model.katalog">Katalog</label>
         </div>
-        <ul id="model-terpasang"></ul>
 
-        <!-- Pencarian model online. Teksnya diatur app.js sesuai bahasa. -->
-        <h3 id="jelajah-judul">Cari model online sesuai perangkat</h3>
-        <form id="form-jelajah" class="flex gap-2">
-          <input id="jelajah-kata" type="search" class="isian" maxlength="50" placeholder="Misalnya qwen, gemma (boleh kosong)">
-          <button id="btn-jelajah" data-ikon="cari" type="submit" class="tombol">Cari model</button>
-        </form>
-        <p id="jelajah-status" role="status" class="catatan mt-2"></p>
-        <ul id="daftar-online" class="mt-2 grid gap-2"></ul>
+        <div class="panel p-cari">
+          <!-- Pencarian model online. Teksnya diatur app.js sesuai bahasa. -->
+          <h3 id="jelajah-judul">Cari model online sesuai perangkat</h3>
+          <form id="form-jelajah" class="flex gap-2">
+            <input id="jelajah-kata" type="search" class="isian" maxlength="50" placeholder="Misalnya qwen, gemma (boleh kosong)">
+            <button id="btn-jelajah" data-ikon="cari" type="submit" class="tombol">Cari model</button>
+          </form>
+          <p id="jelajah-status" role="status" class="catatan mt-2"></p>
+          <ul id="daftar-online" class="mt-2 grid gap-2"></ul>
+        </div>
 
-        <h3 data-i18n="model.katalog">Katalog</h3>
-        <ul id="daftar-model"></ul>
+        <div class="panel p-pasang">
+          <div class="mb-3 flex justify-end">
+            <button id="btn-impor" data-ikon="impor" type="button" class="tombol" data-i18n="model.impor">Impor dari file</button>
+          </div>
+          <ul id="model-terpasang"></ul>
+        </div>
+
+        <div class="panel p-katalog">
+          <ul id="daftar-model"></ul>
+        </div>
       </section>
 
       <section id="bagian-chat" class="halaman v-chat" aria-labelledby="judul-chat">
