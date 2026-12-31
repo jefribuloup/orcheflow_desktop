@@ -244,6 +244,13 @@ function meter() {
   return { kartu, atur };
 }
 
+// Meter utama: RAM yang bisa dipakai untuk model terpilih, dengan tanda "langsung".
+const meterKosong = meter();
+const tandaLangsung = elemen("p", "", "mt-2 flex items-center gap-2 text-xs opacity-70");
+const titik = elemen("span", "", "size-2 animate-pulse rounded-full bg-green-600 motion-reduce:animate-none");
+const teksLangsung = elemen("span", "");
+tandaLangsung.append(titik, teksLangsung);
+meterKosong.kartu.append(tandaLangsung);
 const meterRam = meter();
 const meterCpu = meter();
 const rincian = elemen("dl", "", `${KARTU} mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm`);
@@ -255,7 +262,7 @@ popupUlang.type = popupTutup.type = "button";
 popupUlang.dataset.ikon = "muat";
 const aksi = elemen("div", "", "mt-4 flex justify-end gap-2");
 aksi.append(popupUlang, popupTutup);
-popup.append(popupJudul, popupVonis, meterRam.kartu, meterCpu.kartu, rincian, popupSebab, popupSaran, aksi);
+popup.append(popupJudul, popupVonis, meterKosong.kartu, meterRam.kartu, meterCpu.kartu, rincian, popupSebab, popupSaran, aksi);
 document.body.append(popup);
 
 const btnDetail = elemen("button", "Detail", "ml-2 cursor-pointer font-semibold underline");
@@ -285,6 +292,17 @@ function isiPopup() {
   if (pakai) {
     const terpakai = pakai.ram_total_gb - pakai.ram_kosong_gb;
     const kurang = perlu > pakai.ram_kosong_gb;
+    meterKosong.atur(
+      tulis("RAM kosong", "Free RAM"),
+      perlu ? `${gb(pakai.ram_kosong_gb)} / ${tulis("perlu", "needs")} ±${gb(perlu)}` : gb(pakai.ram_kosong_gb),
+      perlu ? (pakai.ram_kosong_gb / perlu) * 100 : (pakai.ram_kosong_gb / pakai.ram_total_gb) * 100,
+      kurang,
+    );
+    teksLangsung.textContent = !perlu
+      ? tulis("Diperbarui langsung", "Updating live")
+      : kurang
+        ? tulis(`Langsung · kurang ±${gb(perlu - pakai.ram_kosong_gb)}`, `Live · short by about ${gb(perlu - pakai.ram_kosong_gb)}`)
+        : tulis("Langsung · cukup untuk dicoba", "Live · enough to try");
     meterRam.atur(
       tulis("RAM terpakai", "RAM in use"),
       `${gb(terpakai)} / ${gb(pakai.ram_total_gb)}`,
@@ -311,7 +329,7 @@ function isiPopup() {
   rincian.replaceChildren(...baris.flatMap(([n, v]) => [elemen("dt", n, "opacity-70"), elemen("dd", v, "break-words")]));
 }
 
-// Baca RAM/CPU tiap 2 detik, hanya selama popup terbuka dan jendela terlihat.
+// Baca RAM/CPU tiap 1 detik, hanya selama popup terbuka dan jendela terlihat.
 async function pantau() {
   clearTimeout(jadwal);
   if (!popup.open) return;
@@ -324,7 +342,7 @@ async function pantau() {
     }
   }
   clearTimeout(jadwal);
-  if (popup.open) jadwal = setTimeout(pantau, 2000);
+  if (popup.open) jadwal = setTimeout(pantau, 1000);
 }
 
 btnDetail.addEventListener("click", async () => {
