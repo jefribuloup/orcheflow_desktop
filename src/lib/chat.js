@@ -1,4 +1,4 @@
-// Obrolan OrcheFlow Desktop. Riwayat hanya disimpan di memori.
+// Obrolan OrcheFlow Desktop. Riwayat disimpan di database lokal.
 
 import { t, bahasa, dariRust } from "./i18n.js";
 
@@ -16,6 +16,7 @@ const SISTEM = {
 };
 
 let riwayat = [];
+let idPercakapan = null; // null = percakapan belum disimpan
 let jawaban = null; // { el, teks } selama model menjawab
 let memuat = false; // true saat model offline sedang dimuat
 let menunggu = null; // model cloud yang menunggu persetujuan
@@ -141,7 +142,7 @@ function riwayatRingkas(batas) {
   }
   // Percakapan yang dikirim harus diawali pesan pengguna.
   while (hasil.length > 1 && hasil[0].role !== "user") hasil.shift();
-  return [SISTEM, ...hasil];
+  return [SISTEM, ...hasil.map(({ role, content }) => ({ role, content }))];
 }
 
 function setSibuk(sibuk) {
@@ -187,8 +188,9 @@ async function kirim() {
   }
 
   if (jawaban.teks) {
-    riwayat.push({ role: "assistant", content: jawaban.teks });
+    riwayat.push({ role: "assistant", content: jawaban.teks, model: namaModel });
     status(() => dariRust(galat));
+    await simpanRiwayat();
   } else {
     // Tidak ada jawaban: batalkan giliran ini dan kembalikan teks ke kotak isian.
     riwayat.pop();
@@ -368,6 +370,92 @@ popupUlang.addEventListener("click", () => {
   gantiModel(nilaiGagal);
 });
 
+// ---- Riwayat tersimpan ----
+
+const tulis = (id, en) => (bahasa === "en" ? en : id);
+const galatRiwayat = (e) => status(() => dariRust(e));
+
+async function simpanRiwayat() {
+  try {
+    idPercakapan = await invoke("simpan_percakapan", { id: idPercakapan, pesan: riwayat });
+    await tampilkanRiwayat();
+  } catch (e) {
+    galatRiwayat(e);
+  }
+}
+
+async function tampilkanRiwayat() {
+  const daftar = await invoke("daftar_percakapan");
+  $("judul-riwayat").textContent = `${tulis("Riwayat obrolan", "Chat history")} (${daftar.length})`;
+  const baris = daftar.map(({ id, judul, diubah }) => {
+    const li = elemen("li", "", "flex items-center gap-2 py-1");
+    const waktu = new Date(diubah * 1000).toLocaleDateString(tulis("id-ID", "en-US"), { day: "numeric", month: "short" });
+    const pilih = elemen("button", "", `min-w-0 flex-1 cursor-pointer truncate text-left ${id === idPercakapan ? "font-semibold" : ""}`);
+    pilih.type = "button";
+    pilih.textContent = `${waktu} · ${judul}`;
+    pilih.title = judul;
+    pilih.addEventListener("click", () => bukaRiwayat(id).catch(galatRiwayat));
+
+    const hapus = elemen("button", tulis("Hapus", "Delete"), "tombol");
+    hapus.type = "button";
+    hapus.dataset.ikon = "hapus";
+    // Klik pertama meminta konfirmasi.
+    hapus.addEventListener("click", () => {
+      if (hapus.dataset.yakin) return hapusRiwayat(id).catch(galatRiwayat);
+      hapus.dataset.yakin = "ya";
+      hapus.textContent = tulis("Yakin?", "Sure?");
+      setTimeout(() => {
+        delete hapus.dataset.yakin;
+        hapus.textContent = tulis("Hapus", "Delete");
+      }, 4000);
+    });
+    li.append(pilih, hapus);
+    return li;
+  });
+  $("daftar-riwayat").replaceChildren(
+    ...(baris.length ? baris : [elemen("li", tulis("Belum ada riwayat.", "No history yet."), "opacity-70")]),
+  );
+}
+
+function kosongkan() {
+  idPercakapan = null;
+  riwayat = [];
+  $("daftar-chat").replaceChildren();
+  status(() => "");
+  tutupKonfirmasi();
+  tampilkanRiwayat().catch(galatRiwayat);
+}
+
+async function bukaRiwayat(id) {
+  if (jawaban || memuat) return status(() => t("chat.tunggu"));
+  const pesan = await invoke("buka_percakapan", { id });
+  kosongkan();
+  idPercakapan = id;
+  riwayat = pesan;
+  for (const p of pesan) {
+    const isi = tampilkanPesan(p.role, p.content, p.model);
+    if (p.role === "assistant") formatTeks(isi, p.content);
+  }
+  gulirKeBawah();
+  $("riwayat-chat").open = false;
+
+  // Riwayat lama tidak boleh terkirim ke cloud tanpa persetujuan.
+  if (window.modelCloud) {
+    menunggu = window.modelCloud;
+    window.modelCloud = null;
+    window.dispatchEvent(new Event("sumber-berubah"));
+    $("konfirmasi-cloud").hidden = false;
+  }
+  await tampilkanRiwayat();
+}
+
+async function hapusRiwayat(id) {
+  if (jawaban) return status(() => t("chat.tunggu"));
+  await invoke("hapus_percakapan", { id });
+  if (id === idPercakapan) kosongkan();
+  else await tampilkanRiwayat();
+}
+
 // ---- Ganti model di obrolan yang sama ----
 
 // Samakan dropdown dengan model yang sedang dipakai.
@@ -480,13 +568,8 @@ async function mulai() {
   $("btn-batal-cloud").addEventListener("click", tutupKonfirmasi);
   selaraskan();
 
-  const kosongkan = () => {
-    riwayat = [];
-    $("daftar-chat").replaceChildren();
-    status(() => "");
-    tutupKonfirmasi();
-  };
   $("btn-baru").addEventListener("click", kosongkan);
+  await tampilkanRiwayat();
 
 }
 
@@ -498,6 +581,7 @@ window.addEventListener("bahasa-berubah", () => {
   if (popup.open) isiPopup();
   btnOffline.textContent = labelOffline();
   btnOffline.hidden = !tampil;
+  tampilkanRiwayat().catch(galatRiwayat);
 });
 
 mulai().catch((e) => status(() => t("chat.gagal", { e: dariRust(e) })));
