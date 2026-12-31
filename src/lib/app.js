@@ -160,6 +160,45 @@ function tandaiUnduh(btn, namaFile) {
   btn.disabled = true;
 }
 
+// Label status berwarna (warnanya diatur input.css).
+function labelStatus(status, keterangan) {
+  const p = buat("p", "", "mt-1 flex flex-wrap items-center gap-2 text-sm");
+  const lencana = buat("span", t(`label.${status}`), "lencana");
+  lencana.dataset.status = status;
+  p.append(lencana, buat("span", keterangan, "opacity-70"));
+  return p;
+}
+
+// [nama Indonesia, nama English, sudah bisa dipakai di OrcheFlow]
+const FITUR_MODEL = {
+  teks: ["Obrolan dan edit teks", "Chat and text editing", true],
+  kode: ["Bantuan kode", "Coding help", true],
+  penalaran: ["Penalaran", "Reasoning", true],
+  gambar: ["Membaca gambar", "Reads images", false],
+  suara: ["Memahami suara", "Understands audio", false],
+  video: ["Memahami video", "Understands video", false],
+};
+
+function deskripsiModel(kemampuan = []) {
+  const en = bahasa === "en";
+  const pilih = (bisa) =>
+    kemampuan
+      .filter((k) => FITUR_MODEL[k]?.[2] === bisa)
+      .map((k) => FITUR_MODEL[k][en ? 1 : 0])
+      .join(", ");
+  const siap = pilih(true);
+  const belum = pilih(false);
+
+  const wadah = buat("div", "", "mt-1 text-sm");
+  if (siap) wadah.append(buat("p", `${en ? "Main features" : "Fitur utama"}: ${siap}.`));
+  if (belum) {
+    wadah.append(
+      buat("p", `${belum} (${en ? "not yet supported by this app" : "belum didukung aplikasi ini"}).`, "opacity-60"),
+    );
+  }
+  return wadah;
+}
+
 // Semua model boleh diunduh saat online. RAM hanya jadi peringatan.
 function barisKatalog(m, nama) {
   const ada = nama.includes(`${m.id}.gguf`);
@@ -186,9 +225,7 @@ function barisKatalog(m, nama) {
   tandaiUnduh(btn, `${m.id}.gguf`);
 
   const li = baris(m.nama, t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi }), btn);
-  li.firstElementChild.append(
-    buat("p", `${t(`label.${m.status}`)}. ${dariRust(m.alasan)}`, "text-sm font-semibold"),
-  );
+  li.firstElementChild.append(labelStatus(m.status, dariRust(m.alasan)));
   if (m.status === "tidak_cocok" && m.disk_cukup) {
     li.firstElementChild.append(
       buat("p", t("model.risiko"), "text-sm opacity-70"),
@@ -337,14 +374,13 @@ function barisOnline(m, nama) {
     btn,
   );
   li.firstElementChild.append(
-    buat(
-      "p",
-      `${t(`label.${m.status}`)}. ` +
-        teksJelajah(
-          `Butuh RAM sekitar ${angka(m.ram_min_gb)} GB, ${angka(m.unduhan)} unduhan.`,
-          `Needs about ${angka(m.ram_min_gb)} GB RAM, ${angka(m.unduhan)} downloads.`,
-        ),
-      "text-sm font-semibold",
+    deskripsiModel(m.kemampuan),
+    labelStatus(
+      m.status,
+      teksJelajah(
+        `Butuh RAM sekitar ${angka(m.ram_min_gb)} GB, ${angka(m.unduhan)} unduhan.`,
+        `Needs about ${angka(m.ram_min_gb)} GB RAM, ${angka(m.unduhan)} downloads.`,
+      ),
     ),
   );
   return li;
