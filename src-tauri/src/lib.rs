@@ -5,6 +5,7 @@ mod hardware;
 mod jelajah;
 mod models;
 mod recommend;
+mod riwayat;
 mod runtime;
 
 use tauri::{Manager, RunEvent};
@@ -32,6 +33,10 @@ pub fn run() {
             cloud::daftar_model_cloud,
             cloud::kirim_pesan_cloud,
             cloud::hentikan_jawaban_cloud,
+            riwayat::simpan_percakapan,
+            riwayat::daftar_percakapan,
+            riwayat::buka_percakapan,
+            riwayat::hapus_percakapan,
         ])
         .build(tauri::generate_context!())
         .expect("gagal menjalankan OrcheFlow Desktop")
