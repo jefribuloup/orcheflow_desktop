@@ -27,6 +27,12 @@
       <label for="tab-cloud" class="menu" data-i18n="menu.cloud">Cloud</label>
       <label for="tab-perangkat" class="menu" data-i18n="menu.perangkat">Perangkat</label>
       <label for="tab-setelan" class="menu" data-i18n="menu.setelan">Pengaturan</label>
+      <!-- Teks dan isi daftar diatur oleh lib/chat.js. -->
+      <details id="riwayat-chat" class="mt-2 min-w-0 text-sm">
+        <summary id="judul-riwayat" class="cursor-pointer rounded-lg px-3 py-2 font-semibold">Riwayat obrolan</summary>
+        <ul id="daftar-riwayat" class="mt-1 max-h-56 overflow-y-auto pl-3"></ul>
+      </details>
+
       <div class="kaki">
         <p id="status" role="status" aria-live="polite" data-i18n="status.memeriksa">Memeriksa perangkat…</p>
         <p class="versi">OrcheFlow Desktop v0.1.0</p>
@@ -81,11 +87,6 @@
           <h2 id="judul-chat" data-i18n="menu.obrolan">Obrolan</h2>
           <button id="btn-baru" data-ikon="baru" type="button" class="tombol" data-i18n="chat.baru">Obrolan baru</button>
         </div>
-        <!-- Teks dan isi daftar diatur oleh lib/chat.js. -->
-        <details id="riwayat-chat" class="mt-1 rounded-xl border border-garis px-3 py-2 text-sm dark:border-white/10">
-          <summary id="judul-riwayat" class="cursor-pointer font-semibold">Riwayat obrolan</summary>
-          <ul id="daftar-riwayat" class="mt-2 max-h-48 overflow-y-auto"></ul>
-        </details>
         <p class="catatan" data-i18n="chat.catatan">Jalankan model di menu Model, atau pilih model di menu Cloud. Jawaban AI bisa keliru, periksa kembali.</p>
         <label class="mt-2 flex items-center gap-3">
           <span class="text-sm font-semibold" data-i18n="chat.model">Model</span>
