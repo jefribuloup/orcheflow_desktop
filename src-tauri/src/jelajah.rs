@@ -24,6 +24,58 @@ pub struct ModelOnline {
     unduhan: u64,
     /// "disarankan", "lambat", atau "tidak_cocok" (hanya saat memakai kata kunci).
     status: &'static str,
+    /// Kemampuan asli model: "teks", "gambar", "suara", "video", "kode", "penalaran".
+    kemampuan: Vec<&'static str>,
+}
+
+// File pendamping tidak bisa dipakai mengobrol sendiri.
+fn file_pendamping(nama: &str) -> bool {
+    let n = nama.to_ascii_lowercase();
+    ["mmproj", "dflash", "draft", "eagle3", "mtp-"].iter().any(|k| n.contains(k))
+}
+
+// Hanya model yang bisa diajak mengobrol (bukan embedding, pembuat gambar, dll).
+fn bisa_obrolan(m: &Value) -> bool {
+    matches!(
+        m["pipeline_tag"].as_str(),
+        None | Some(
+            "text-generation"
+                | "image-text-to-text"
+                | "audio-text-to-text"
+                | "video-text-to-text"
+                | "any-to-any"
+        )
+    )
+}
+
+// Disimpulkan dari label Hugging Face, jadi sifatnya perkiraan.
+fn kemampuan(m: &Value) -> Vec<&'static str> {
+    let jenis = m["pipeline_tag"].as_str().unwrap_or("");
+    let repo = m["id"].as_str().unwrap_or("").to_ascii_lowercase();
+    let label: Vec<String> = m["tags"]
+        .as_array()
+        .map(|t| t.iter().filter_map(Value::as_str).map(str::to_ascii_lowercase).collect())
+        .unwrap_or_default();
+    let ada = |cari: &[&str]| label.iter().any(|l| cari.contains(&l.as_str()));
+    let semua = jenis == "any-to-any";
+
+    let mut hasil = vec!["teks"];
+    if semua || jenis == "image-text-to-text" || ada(&["vision", "image-text-to-text"]) {
+        hasil.push("gambar");
+    }
+    if semua || jenis == "audio-text-to-text" || ada(&["audio", "audio-text-to-text"]) {
+        hasil.push("suara");
+    }
+    if semua || jenis == "video-text-to-text" || ada(&["video", "video-text-to-text"]) {
+        hasil.push("video");
+    }
+    if repo.contains("coder") || repo.contains("code") {
+        hasil.push("kode");
+    }
+    if ada(&["reasoning"]) || repo.contains("reason") || repo.contains("think") {
+        hasil.push("penalaran");
+    }
+    hasil
 }
 
 fn bulat(angka: f64) -> f64 {
@@ -97,6 +149,8 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
             let repo = m["id"].as_str().unwrap_or("");
             let terkunci = !matches!(m["gated"], Value::Null | Value::Bool(false));
             !terkunci
+                && !file_pendamping(repo)
+                && bisa_obrolan(m)
                 && (tampil_semua || parameter_miliar(repo).is_some_and(|p| p * 0.6 + 1.5 <= hw.ram_total_gb))
         })
         .collect();
@@ -114,7 +168,7 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
                     let p = f["path"].as_str().unwrap_or("").to_ascii_lowercase();
                     p.ends_with(".gguf")
                         && p.contains(*jenis)
-                        && !p.contains("mmproj")
+                        && !file_pendamping(&p)
                         && !p.contains("-of-")
                         && !p.contains('/')
                 })
@@ -138,6 +192,7 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
                 ukuran_gb: (ukuran * 100.0).round() / 100.0,
                 ram_min_gb: bulat(ram_min),
                 lisensi,
+                kemampuan: kemampuan(m),
                 unduhan: m["downloads"].as_u64().unwrap_or(0),
                 status: if !muat {
                     "tidak_cocok"
