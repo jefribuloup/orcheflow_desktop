@@ -187,3 +187,12 @@ progress { width: 100%; height: 8px; accent-color: var(--aksen); }
 :root[data-theme="dark"] .lencana[data-status="disarankan"] { --warna: #4ade80; }
 :root[data-theme="dark"] .lencana[data-status="lambat"] { --warna: #facc15; }
 :root[data-theme="dark"] .lencana[data-status="tidak_cocok"] { --warna: #f87171; }
+
+/* ---- Saran merek di bawah kolom pencarian ---- */
+.saran { margin-top: 6px; padding: 4px; background: var(--panel); border: 1px solid var(--garis); border-radius: 12px; }
+.saran[hidden] { display: none; }
+.saran-pilih { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; cursor: pointer; }
+.saran-pilih:hover, .saran-pilih:focus-visible { background: var(--latar); }
+.saran-logo { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--garis); font-size: 12px; font-weight: 700; }
+.saran-logo img { width: 18px; height: 18px; object-fit: contain; }
+.saran-pemilik { margin-left: auto; color: var(--redup); font-size: 12px; }
