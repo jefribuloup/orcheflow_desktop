@@ -18,6 +18,7 @@
     { id: "gpt", nama: "GPT", pemilik: "OpenAI", cari: "gpt-oss", cloud: "gpt" },
     { id: "glm", nama: "GLM", pemilik: "Z.ai", cari: "glm" },
     { id: "claude", nama: "Claude", pemilik: "Anthropic", cari: null },
+    { id: "kimi", nama: "Kimi", pemilik: "Moonshot AI", cari: "kimi" }
   ];
 
   const buat = (tag, kelas, teks) => {
