@@ -157,6 +157,12 @@ function setSibuk(sibuk) {
 async function kirim() {
   const teks = $("input-chat").value.trim();
   if (!teks || jawaban || memuat) return;
+  // Muat dulu model offline pilihan terakhir bila belum berjalan.
+  const pilihan = $("pilih-model").value;
+  if (!menunggu && !window.modelCloud && !window.lokalBerjalan && pilihan.startsWith("lokal:")) {
+    await gantiModel(pilihan);
+    if (!window.lokalBerjalan) return;
+  }
   // Diisi oleh cloud.js saat pengguna memilih model cloud.
   const cloud = window.modelCloud;
   const batas = cloud ? BATAS_HURUF_CLOUD : BATAS_HURUF;
@@ -457,6 +463,24 @@ async function hapusRiwayat(id) {
   else await tampilkanRiwayat();
 }
 
+// ---- Ingat pilihan model ----
+// Hanya nama model yang disimpan. API key tidak pernah disimpan.
+const KUNCI_MODEL = "orcheflow-model";
+
+function pilihanTersimpan() {
+  try {
+    return localStorage.getItem(KUNCI_MODEL) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function simpanPilihan(nilai) {
+  try {
+    localStorage.setItem(KUNCI_MODEL, nilai);
+  } catch {}
+}
+
 // ---- Ganti model di obrolan yang sama ----
 
 // Samakan dropdown dengan model yang sedang dipakai.
@@ -473,7 +497,10 @@ function selaraskan() {
   const nilai = window.modelCloud
     ? `cloud:${window.modelCloud.model}`
     : window.lokalBerjalan ? `lokal:${window.lokalBerjalan}` : "";
-  pilihan.value = ada(nilai) ? nilai : "";
+  if (nilai.startsWith("lokal:")) simpanPilihan(nilai);
+  // Belum ada model aktif: tampilkan pilihan terakhir, dimuat saat pesan pertama dikirim.
+  const tampil = nilai || pilihanTersimpan();
+  pilihan.value = ada(tampil) ? tampil : "";
 }
 
 function tutupKonfirmasi() {
@@ -484,6 +511,7 @@ function tutupKonfirmasi() {
 
 function pakaiCloud(cloud) {
   window.modelCloud = cloud;
+  simpanPilihan(`cloud:${cloud.model}`);
   tutupKonfirmasi();
   window.dispatchEvent(new Event("sumber-berubah"));
   status(() => t("chat.diganti", { model: cloud.model }));
@@ -535,6 +563,19 @@ async function gantiModel(nilai) {
   selaraskan();
 }
 
+// Model cloud butuh API key lagi setelah aplikasi dibuka ulang.
+function ingatkanCloud() {
+  const nilai = pilihanTersimpan();
+  if (!nilai.startsWith("cloud:")) return;
+  const model = nilai.slice(6);
+  status(() =>
+    tulis(
+      `Model terakhir: ${model}. Masukkan API key lagi di menu Cloud untuk memakainya.`,
+      `Last model: ${model}. Enter your API key again in Cloud to use it.`,
+    ),
+  );
+}
+
 async function mulai() {
   await listen("potongan-chat", ({ payload }) => {
     if (!jawaban) return;
@@ -568,6 +609,7 @@ async function mulai() {
   $("btn-setuju-cloud").addEventListener("click", () => menunggu && pakaiCloud(menunggu));
   $("btn-batal-cloud").addEventListener("click", tutupKonfirmasi);
   selaraskan();
+  ingatkanCloud();
 
   $("btn-baru").addEventListener("click", kosongkan);
   await tampilkanRiwayat();
