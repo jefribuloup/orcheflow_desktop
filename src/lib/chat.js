@@ -388,7 +388,7 @@ async function tampilkanRiwayat() {
   const daftar = await invoke("daftar_percakapan");
   $("judul-riwayat").textContent = `${tulis("Riwayat obrolan", "Chat history")} (${daftar.length})`;
   const baris = daftar.map(({ id, judul, diubah }) => {
-    const li = elemen("li", "", "flex items-center gap-2 py-1");
+    const li = elemen("li", "", "flex items-center gap-1 py-1");
     const waktu = new Date(diubah * 1000).toLocaleDateString(tulis("id-ID", "en-US"), { day: "numeric", month: "short" });
     const pilih = elemen("button", "", `min-w-0 flex-1 cursor-pointer truncate text-left ${id === idPercakapan ? "font-semibold" : ""}`);
     pilih.type = "button";
@@ -396,9 +396,10 @@ async function tampilkanRiwayat() {
     pilih.title = judul;
     pilih.addEventListener("click", () => bukaRiwayat(id).catch(galatRiwayat));
 
-    const hapus = elemen("button", tulis("Hapus", "Delete"), "tombol");
+    const hapus = elemen("button", "✕", "shrink-0 cursor-pointer rounded px-2 opacity-60 hover:opacity-100");
     hapus.type = "button";
-    hapus.dataset.ikon = "hapus";
+    hapus.title = tulis("Hapus", "Delete");
+    hapus.setAttribute("aria-label", hapus.title);
     // Klik pertama meminta konfirmasi.
     hapus.addEventListener("click", () => {
       if (hapus.dataset.yakin) return hapusRiwayat(id).catch(galatRiwayat);
@@ -406,7 +407,7 @@ async function tampilkanRiwayat() {
       hapus.textContent = tulis("Yakin?", "Sure?");
       setTimeout(() => {
         delete hapus.dataset.yakin;
-        hapus.textContent = tulis("Hapus", "Delete");
+        hapus.textContent = "✕";
       }, 4000);
     });
     li.append(pilih, hapus);
@@ -437,7 +438,7 @@ async function bukaRiwayat(id) {
     if (p.role === "assistant") formatTeks(isi, p.content);
   }
   gulirKeBawah();
-  $("riwayat-chat").open = false;
+  $("tab-chat").checked = true;
 
   // Riwayat lama tidak boleh terkirim ke cloud tanpa persetujuan.
   if (window.modelCloud) {
