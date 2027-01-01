@@ -19,6 +19,12 @@ try {
   pakaiGpu = localStorage.getItem("orcheflow-gpu") === "ya";
 } catch {}
 
+// Panjang konteks model offline, disimpan di perangkat.
+let konteks = 4096;
+try {
+  konteks = Number(localStorage.getItem("orcheflow-konteks")) || 4096;
+} catch {}
+
 // Status disimpan sebagai fungsi agar ikut berganti saat bahasa diubah.
 let statusKini = () => t("status.memeriksa");
 const status = (teks) => {
@@ -590,7 +596,7 @@ const hasilUji = new Map();
 const jalankan = (namaFile) =>
   kerjakan(() => t("proses.memuat"), async () => {
     berjalan = null;
-    await invoke("jalankan_model", { namaFile, gpu: pakaiGpu });
+    await invoke("jalankan_model", { namaFile, gpu: pakaiGpu, konteks });
     berjalan = namaFile;
     const alat = pakaiGpu ? "GPU" : "CPU";
     const kunci = `${alat}:${namaFile}`;
@@ -653,12 +659,102 @@ window.jalankanLokal = async (namaFile) => {
   return berjalan === namaFile;
 };
 
+// ---- Pengaturan: lokasi model dan panjang konteks ----
+
+let lokasi = null;
+let mengubahLokasi = false;
+
+function tampilkanSetelan() {
+  $("judul-lokasi").textContent = teksJelajah("Lokasi penyimpanan model", "Model storage location");
+  $("teks-pindahkan").textContent = teksJelajah("Pindahkan model yang sudah ada", "Move existing models");
+  $("btn-pilih-lokasi").textContent = teksJelajah("Pilih folder", "Choose folder");
+  $("btn-lokasi-bawaan").textContent = teksJelajah("Kembali ke bawaan", "Restore default");
+  $("judul-konteks").textContent = teksJelajah("Panjang konteks (model offline)", "Context length (offline models)");
+  $("catatan-konteks").textContent = teksJelajah(
+    "Makin besar, makin banyak RAM terpakai. Berlaku saat model dijalankan ulang.",
+    "Larger values use more RAM. Applies when the model is restarted.",
+  );
+  $("lokasi-path").textContent = lokasi
+    ? lokasi.path + (lokasi.bawaan ? teksJelajah(" (bawaan)", " (default)") : "")
+    : "";
+  $("btn-pilih-lokasi").disabled = mengubahLokasi;
+  $("btn-lokasi-bawaan").disabled = mengubahLokasi || !lokasi || lokasi.bawaan;
+}
+
+const statusLokasi = (teks) => ($("lokasi-status").textContent = teks);
+
+async function muatLokasi() {
+  try {
+    lokasi = await invoke("lokasi_model");
+  } catch (e) {
+    statusLokasi(dariRust(e));
+  }
+  tampilkanSetelan();
+}
+
+async function ubahLokasi(folder) {
+  if (sibuk || mengubahLokasi) return;
+  if (yangBerjalan().length) {
+    statusLokasi(teksJelajah("Tunggu atau jeda unduhan dulu.", "Wait for or pause downloads first."));
+    return;
+  }
+  mengubahLokasi = true;
+  sibuk = true;
+  tampilkanSetelan();
+  if (rekomendasi) tampilkanModel();
+  statusLokasi(teksJelajah("Mengubah lokasi… Memindahkan model bisa lama.", "Changing location… Moving models can take a while."));
+  try {
+    // Model yang berjalan harus dihentikan agar filenya bisa dipindah.
+    await invoke("hentikan_model");
+    berjalan = null;
+    await invoke("atur_lokasi_model", { folder, pindahkan: $("lokasi-pindahkan").checked });
+    statusLokasi(teksJelajah("Lokasi diperbarui.", "Location updated."));
+    // Aplikasi gagal memuat karena folder lama: muat ulang.
+    if (!rekomendasi) return location.reload();
+    terpasang = await invoke("daftar_model");
+  } catch (e) {
+    statusLokasi(dariRust(e));
+  } finally {
+    mengubahLokasi = false;
+    sibuk = false;
+    await muatLokasi();
+    if (rekomendasi) {
+      siapkanGpu();
+      tampilkanModel();
+    }
+  }
+}
+
+function siapkanSetelan() {
+  const pilihan = $("pilih-konteks");
+  pilihan.value = String(konteks);
+  if (!pilihan.value) pilihan.value = String((konteks = 4096));
+  pilihan.addEventListener("change", () => {
+    konteks = Number(pilihan.value);
+    try {
+      localStorage.setItem("orcheflow-konteks", pilihan.value);
+    } catch {}
+    if (berjalan) status(() => teksJelajah("Jalankan ulang model agar konteks baru berlaku.", "Restart the model to apply the new context."));
+  });
+  $("btn-pilih-lokasi").addEventListener("click", async () => {
+    try {
+      const folder = await open({ directory: true, multiple: false });
+      if (folder) await ubahLokasi(folder);
+    } catch (e) {
+      statusLokasi(dariRust(e));
+    }
+  });
+  $("btn-lokasi-bawaan").addEventListener("click", () => ubahLokasi(null));
+  muatLokasi();
+}
+
 // Gambar ulang teks buatan skrip saat bahasa diganti.
 window.addEventListener("bahasa-berubah", () => {
   tampilkanKoneksi();
   status(statusKini);
   tampilkanUnduhan();
   tampilkanJelajah();
+  tampilkanSetelan();
   if (!rekomendasi) return;
   tampilkanPerangkat();
   siapkanGpu();
@@ -669,6 +765,7 @@ async function mulai() {
   tampilkanKoneksi();
   tampilkanUnduhan();
   tampilkanJelajah();
+  siapkanSetelan();
   $("form-jelajah").addEventListener("submit", cariOnline);
   // Hapus hasil lama begitu kolom pencarian dikosongkan.
   $("jelajah-kata").addEventListener("input", (e) => {
