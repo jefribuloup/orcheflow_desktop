@@ -25,6 +25,7 @@ pub fn run() {
             jelajah::cari_model_online,
             models::impor_model,
             models::hapus_model,
+            models::hentikan_unduhan,
             runtime::jalankan_model,
             runtime::hentikan_model,
             runtime::uji_kecepatan,
