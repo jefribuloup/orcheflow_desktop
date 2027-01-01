@@ -134,39 +134,96 @@ function kotakUnduhan() {
 
 const ukuranTeks = (gb) => (gb ? `${angka(gb)} GB` : "…");
 
-function barisUnduhan(u) {
-  const tr = buat("tr", "", "border-t border-garis align-top dark:border-white/10");
-  const bar = buat("progress");
-  bar.max = 100;
-  if (u.status === "selesai") bar.value = 100;
-  else if (u.persen !== null) bar.value = u.persen;
-  bar.setAttribute("aria-label", u.nama);
+const IKON_JEDA = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 5h3v14H7zM14 5h3v14h-3z'/%3E%3C/svg%3E")`;
 
+function tombolUnduhan(teks, ikon, aksi) {
+  const el = buat("button", teks, "tombol");
+  el.type = "button";
+  el.dataset.ikon = ikon;
+  if (ikon === "jeda") el.style.setProperty("--ikon", IKON_JEDA);
+  el.addEventListener("click", aksi);
+  return el;
+}
+
+// Baris dibuat sekali lalu diperbarui, agar tombol tidak hilang saat sedang diklik.
+function barisUnduhan(namaFile, u) {
+  if (!u.el) {
+    const tr = buat("tr", "", "border-t border-garis align-top dark:border-white/10");
+    const nama = buat("td", u.nama, "max-w-40 break-words py-2 pr-3");
+    const ukuran = buat("td", "", "whitespace-nowrap py-2 pr-3");
+    const progres = buat("td", "", "py-2 pr-3");
+    const bar = buat("progress");
+    bar.max = 100;
+    bar.setAttribute("aria-label", u.nama);
+    const rinci = buat("span", "", "text-xs opacity-70");
+    progres.append(bar, rinci);
+    const status = buat("td", "", "py-2");
+    const teks = buat("p");
+    const aksi = buat("div", "", "mt-1 flex flex-wrap gap-1");
+    status.append(teks, aksi);
+    tr.append(nama, ukuran, progres, status);
+    u.el = { tr, ukuran, bar, rinci, teks, aksi, mode: "" };
+  }
+
+  const el = u.el;
+  el.ukuran.textContent = ukuranTeks(u.gb);
+  if (u.status === "selesai") el.bar.value = 100;
+  else if (u.persen !== null) el.bar.value = u.persen;
+  else el.bar.removeAttribute("value");
   const mb = (u.diterima / 1024 ** 2).toFixed(0);
-  const rinci = buat("span", u.persen !== null ? `${u.persen.toFixed(0)}% (${mb} MB)` : `${mb} MB`, "text-xs opacity-70");
-  const progres = buat("td", "", "py-2 pr-3");
-  progres.append(bar, rinci);
+  el.rinci.textContent = u.persen !== null ? `${u.persen.toFixed(0)}% (${mb} MB)` : `${mb} MB`;
 
   const en = bahasa === "en";
-  const status = {
+  el.teks.textContent = {
     jalan: en ? "Downloading" : "Mengunduh",
+    jeda: en ? "Paused" : "Dijeda",
     selesai: en ? "Done" : "Selesai",
     gagal: `${en ? "Failed" : "Gagal"}: ${dariRust(u.galat)}`,
   }[u.status];
 
-  tr.append(
-    buat("td", u.nama, "max-w-40 break-words py-2 pr-3"),
-    buat("td", ukuranTeks(u.gb), "whitespace-nowrap py-2 pr-3"),
-    progres,
-    buat("td", status, "py-2"),
-  );
-  return tr;
+  // Tombol hanya dibuat ulang saat status, bahasa, atau ketersediaan tempat berubah.
+  const mode = `${u.status}:${bahasa}:${penuh()}`;
+  if (el.mode !== mode) {
+    el.mode = mode;
+    const tombolnya = [];
+    if (u.status === "jalan") {
+      tombolnya.push(tombolUnduhan(en ? "Pause" : "Jeda", "jeda", () => hentikanUnduhan(namaFile, false)));
+    } else if (u.status !== "selesai") {
+      const lanjut = tombolUnduhan(en ? "Resume" : "Lanjutkan", "jalankan", () => u.ulang());
+      lanjut.disabled = penuh();
+      tombolnya.push(lanjut);
+    }
+    if (u.status !== "selesai") {
+      tombolnya.push(tombolUnduhan(en ? "Stop" : "Batalkan", "hentikan", () => hentikanUnduhan(namaFile, true)));
+    }
+    el.aksi.replaceChildren(...tombolnya);
+  }
+  return el.tr;
+}
+
+async function hentikanUnduhan(namaFile, hapus) {
+  const u = unduhan.get(namaFile);
+  if (!u) return;
+  const berjalanKini = u.status === "jalan";
+  try {
+    await invoke("hentikan_unduhan", { namaFile, hapus });
+    // Unduhan yang sedang berjalan diselesaikan oleh unduhDiLatar.
+    if (hapus && !berjalanKini) {
+      unduhan.delete(namaFile);
+      tampilkanUnduhan();
+    }
+  } catch (e) {
+    status(() => dariRust(e));
+  }
 }
 
 function tampilkanUnduhan() {
   const aktif = yangBerjalan();
   $("progres").hidden = !unduhan.size;
-  $("tabel-unduh").replaceChildren(...[...unduhan.values()].map(barisUnduhan));
+  const badan = $("tabel-unduh");
+  const baris = [...unduhan].map(([namaFile, u]) => barisUnduhan(namaFile, u));
+  for (const lama of [...badan.children]) if (!baris.includes(lama)) lama.remove();
+  for (const tr of baris) if (tr.parentNode !== badan) badan.append(tr);
 
   const kotak = kotakUnduhan();
   kotak.hidden = !aktif.length;
@@ -342,7 +399,10 @@ async function kerjakan(pesan, tugas) {
 // Beberapa unduhan berjalan di latar: obrolan dan menjalankan model tetap bisa dipakai.
 async function unduhDiLatar(namaFile, nama, gb, perintah, argumen) {
   if (sedangUnduh(namaFile) || penuh()) return;
-  const u = { nama, gb, diterima: 0, persen: null, status: "jalan", galat: "" };
+  // Lanjutan memakai baris yang sama.
+  const u = unduhan.get(namaFile) ?? { nama, gb, diterima: 0, persen: null };
+  Object.assign(u, { status: "jalan", galat: "" });
+  u.ulang = () => unduhDiLatar(namaFile, nama, gb, perintah, argumen);
   unduhan.set(namaFile, u);
   tampilkanUnduhan();
   tampilkanModel();
@@ -353,9 +413,17 @@ async function unduhDiLatar(namaFile, nama, gb, perintah, argumen) {
     u.status = "selesai";
     hasil = () => t("proses.selesai_unduh", { nama });
   } catch (e) {
-    u.status = "gagal";
-    u.galat = String(e);
-    hasil = () => `${nama}: ${dariRust(e)}`;
+    if (String(e) === "Unduhan dijeda") {
+      u.status = "jeda";
+      hasil = () => (bahasa === "en" ? `${nama} paused` : `${nama} dijeda`);
+    } else if (String(e) === "Unduhan dibatalkan") {
+      unduhan.delete(namaFile);
+      hasil = () => (bahasa === "en" ? `${nama} cancelled` : `${nama} dibatalkan`);
+    } else {
+      u.status = "gagal";
+      u.galat = String(e);
+      hasil = () => `${nama}: ${dariRust(e)}`;
+    }
   }
 
   tampilkanUnduhan();
