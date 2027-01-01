@@ -120,9 +120,17 @@
         <ul id="daftar-chat" aria-live="polite"></ul>
         <p id="status-chat" role="status"></p>
 
+        <!-- Lampiran gambar/suara. Teks dan tampilnya diatur chat.js. -->
+        <div id="pratinjau-lampiran" class="mb-2 flex items-center gap-3 rounded-xl border border-garis px-3 py-2 text-sm dark:border-white/10" hidden>
+          <span id="nama-lampiran" class="min-w-0 flex-1 break-all"></span>
+          <button id="btn-hapus-lampiran" type="button" class="tombol">Hapus</button>
+        </div>
+        <input id="input-lampiran" type="file" accept="image/png,image/jpeg,audio/wav,audio/mpeg" hidden>
+
         <form id="form-chat">
           <label for="input-chat" class="sr-only" data-i18n="chat.pesan">Pesan</label>
           <textarea id="input-chat" rows="2" required placeholder="Tulis pesan, Enter untuk kirim" data-i18n-placeholder="chat.tulis"></textarea>
+          <button id="btn-lampir" type="button" class="tombol" hidden>Lampirkan</button>
           <button id="btn-stop" data-ikon="hentikan" type="button" class="tombol" hidden data-i18n="chat.berhenti">Berhenti</button>
           <button id="btn-kirim" data-ikon="kirim" type="submit" class="tombol" data-i18n="chat.kirim">Kirim</button>
         </form>
