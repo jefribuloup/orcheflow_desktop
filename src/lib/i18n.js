@@ -2,6 +2,10 @@
 
 // kunci: [Indonesia, English]
 const KAMUS = {
+  "unduh.model": ["Model", "Model"],
+  "unduh.ukuran": ["Ukuran", "Size"],
+  "unduh.progres": ["Progres", "Progress"],
+  "unduh.status": ["Status", "Status"],
   "menu.obrolan": ["Obrolan", "Chat"],
   "menu.model": ["Model", "Models"],
   "menu.cloud": ["Cloud", "Cloud"],
@@ -138,6 +142,8 @@ const KAMUS = {
 
 // Teks dari backend Rust (berbahasa Indonesia) yang diterjemahkan di sini.
 const DARI_RUST = [
+  [/^Model ini sedang diunduh$/, "This model is already downloading"],
+  [/^Maksimal 3 unduhan sekaligus$/, "Up to 3 downloads at a time"],
   [/^Butuh RAM (.+) GB, perangkat ini (.+) GB\.$/, "Needs $1 GB RAM, this device has $2 GB."],
   [/^Butuh ruang disk sekitar (.+) GB\.$/, "Needs about $1 GB of disk space."],
   [/^Tutup aplikasi lain\. RAM kosong (.+) GB, perlu sekitar (.+) GB\.$/, "Close other apps. $1 GB RAM free, about $2 GB needed."],
