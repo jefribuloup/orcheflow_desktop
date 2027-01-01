@@ -101,6 +101,53 @@ function formatTeks(wadah, teks) {
   });
 }
 
+// ---- Lampiran gambar dan suara (hanya di memori, tidak ikut disimpan) ----
+let lampiran = null; // { nama, bagian } yang menunggu dikirim
+const lampiranPesan = new WeakMap(); // pesan di riwayat -> bagian lampiran
+
+function aturLampiran(baru) {
+  lampiran = baru;
+  $("pratinjau-lampiran").hidden = !baru;
+  $("nama-lampiran").textContent = baru?.nama ?? "";
+}
+
+function labelLampiran() {
+  $("btn-lampir").textContent = bahasa === "en" ? "Attach" : "Lampirkan";
+  $("btn-hapus-lampiran").textContent = bahasa === "en" ? "Remove" : "Hapus";
+}
+
+const bacaDataUrl = (file) =>
+  new Promise((ok, gagal) => {
+    const pembaca = new FileReader();
+    pembaca.onload = () => ok(pembaca.result);
+    pembaca.onerror = () => gagal(pembaca.error);
+    pembaca.readAsDataURL(file);
+  });
+
+// Gambar diperkecil ke sisi terpanjang 1024 px agar ringan di perangkat spek rendah.
+async function siapkanLampiran(file) {
+  if (file.size > 15 * 1024 ** 2) throw new Error(tulis("File terlalu besar (maks 15 MB).", "File too large (max 15 MB)."));
+
+  if (file.type.startsWith("image/")) {
+    const gambar = await createImageBitmap(file);
+    const skala = Math.min(1, 1024 / Math.max(gambar.width, gambar.height));
+    const kanvas = document.createElement("canvas");
+    kanvas.width = Math.round(gambar.width * skala);
+    kanvas.height = Math.round(gambar.height * skala);
+    const konteks = kanvas.getContext("2d");
+    konteks.fillStyle = "#fff"; // latar untuk PNG transparan
+    konteks.fillRect(0, 0, kanvas.width, kanvas.height);
+    konteks.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
+    const url = kanvas.toDataURL("image/jpeg", 0.85);
+    return { nama: file.name, bagian: { type: "image_url", image_url: { url } } };
+  }
+
+  const format = /\.wav$/i.test(file.name) ? "wav" : /\.mp3$/i.test(file.name) ? "mp3" : null;
+  if (!format) throw new Error(tulis("Format belum didukung.", "Unsupported format."));
+  const data = (await bacaDataUrl(file)).split(",")[1];
+  return { nama: file.name, bagian: { type: "input_audio", input_audio: { data, format } } };
+}
+
 function tampilkanPesan(peran, teks, model = "") {
   const li = document.createElement("li");
   const nama = document.createElement("p");
@@ -142,7 +189,16 @@ function riwayatRingkas(batas) {
   }
   // Percakapan yang dikirim harus diawali pesan pengguna.
   while (hasil.length > 1 && hasil[0].role !== "user") hasil.shift();
-  return [SISTEM, ...hasil.map(({ role, content }) => ({ role, content }))];
+  // Hanya lampiran terbaru yang dikirim ulang.
+  const berlampiran = hasil.findLast((p) => lampiranPesan.has(p));
+  return [
+    SISTEM,
+    ...hasil.map((p) => ({
+      role: p.role,
+      content:
+        p === berlampiran ? [{ type: "text", text: p.content }, lampiranPesan.get(p)] : p.content,
+    })),
+  ];
 }
 
 function setSibuk(sibuk) {
@@ -176,8 +232,12 @@ async function kirim() {
   const namaModel = cloud ? cloud.model : (window.lokalBerjalan ?? "").replace(/\.gguf$/i, "");
 
   $("input-chat").value = "";
-  riwayat.push({ role: "user", content: teks });
-  tampilkanPesan("user", teks);
+  const kirimLampiran = lampiran;
+  const pesanBaru = { role: "user", content: teks };
+  if (kirimLampiran) lampiranPesan.set(pesanBaru, kirimLampiran.bagian);
+  riwayat.push(pesanBaru);
+  aturLampiran(null);
+  tampilkanPesan("user", kirimLampiran ? `${teks}\n[${kirimLampiran.nama}]` : teks);
   jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "" };
   setSibuk(true);
   status(() => t("chat.memproses"));
@@ -203,7 +263,17 @@ async function kirim() {
     jawaban.el.textContent = t("chat.tanpa_jawaban");
     jawaban.el.dataset.i18n = "chat.tanpa_jawaban";
     $("input-chat").value = teks;
-    status(() => dariRust(galat));
+    aturLampiran(kirimLampiran);
+    // Lampiran lama juga bisa membuat model teks menolak, jadi dilepas.
+    const adaLama = riwayat.filter((p) => lampiranPesan.delete(p)).length > 0;
+    status(() =>
+      kirimLampiran || adaLama
+        ? `${dariRust(galat)} ${tulis(
+            "Model ini mungkin tidak bisa membaca lampiran. Pilih model berkemampuan gambar/suara, atau kirim ulang tanpa lampiran.",
+            "This model may not read attachments. Pick a model with image/audio support, or resend without it.",
+          )}`
+        : dariRust(galat),
+    );
   }
   if (cloud) tawarkanOffline(galat);
   jawaban = null;
@@ -428,6 +498,7 @@ function kosongkan() {
   idPercakapan = null;
   riwayat = [];
   $("daftar-chat").replaceChildren();
+  aturLampiran(null);
   status(() => "");
   tutupKonfirmasi();
   tampilkanRiwayat().catch(galatRiwayat);
@@ -611,6 +682,22 @@ async function mulai() {
   selaraskan();
   ingatkanCloud();
 
+  labelLampiran();
+  $("btn-lampir").hidden = false;
+  $("btn-lampir").addEventListener("click", () => $("input-lampiran").click());
+  $("btn-hapus-lampiran").addEventListener("click", () => aturLampiran(null));
+  $("input-lampiran").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      aturLampiran(await siapkanLampiran(file));
+      status(() => "");
+    } catch (galat) {
+      status(() => galat.message);
+    }
+  });
+
   $("btn-baru").addEventListener("click", kosongkan);
   await tampilkanRiwayat();
 
@@ -619,6 +706,7 @@ async function mulai() {
 window.addEventListener("bahasa-berubah", () => {
   const tampil = !btnOffline.hidden;
   const adaDetail = btnDetail.isConnected;
+  labelLampiran();
   status(statusKini);
   if (adaDetail) $("status-chat").append(btnDetail);
   if (popup.open) isiPopup();
