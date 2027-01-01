@@ -7,12 +7,68 @@ OrcheFlow Desktop: aplikasi AI chat desktop yang berjalan offline maupun online,
 ## Fitur saat ini
 
 - Cek spesifikasi perangkat dan rekomendasi model.
-- Cari, unduh, impor, dan hapus model GGUF.
+- Cari, unduh (maksimal 3 sekaligus), impor, dan hapus model GGUF.
 - Obrolan offline lewat llama.cpp.
-- Obrolan online lewat OpenRouter, Google Gemini, atau NVIDIA (perlu API key).
+- Obrolan online lewat OpenRouter, Google Gemini, atau NVIDIA dengan API key milik pengguna.
+- Riwayat obrolan di SQLite lokal, terenkripsi AES-256-GCM (kunci di Windows Credential Manager).
 - Tema terang/gelap/sistem dan dua bahasa (Indonesia/English).
 
-## Rencana
+Perlu diuji: tombol jeda, lanjutkan, dan batalkan unduhan.
+
+## Lanjutan pengembangan (mulai dari sini)
+
+Urutan fitur: **1. Gambar, 2. Suara, 3. Video.** Selesaikan dan uji satu tahap sebelum lanjut.
+
+### Tahap 1: Gambar (berikutnya)
+
+- Perangkat dianalisa saat pertama dibuka, hasilnya tampil di tab Perangkat.
+- Perangkat mampu: `mmproj` ikut terunduh, model dijalankan dengan `--mmproj`, dan ada tombol lampirkan gambar.
+- Perangkat low spec: model tetap bisa untuk teks, disertai alasan mengapa gambar tidak memungkinkan.
+- Model teks saja tetap tidak bisa membaca gambar.
+
+Urutan file:
+
+1. `src-tauri/src/recommend.rs` (menilai kemampuan perangkat)
+2. `src-tauri/src/jelajah.rs` dan `catalog/models.json` (mencari `mmproj`)
+3. `src-tauri/src/models.rs` (unduh dan hapus bersama modelnya)
+4. `src-tauri/src/runtime.rs` (jalankan dengan `--mmproj`)
+5. `src/index.html`, `src/lib/app.js` (hasil analisa)
+6. `src/lib/chat.js` dan pengirim pesan di Rust (lampirkan gambar)
+7. `src-tauri/src/riwayat.rs`, `src/lib/i18n.js`
+
+### Tahap 2: Suara
+
+whisper.cpp mengubah suara menjadi teks, lalu teks diberikan ke model.
+
+### Tahap 3: Video
+
+FFmpeg mengambil cuplikan gambar, ditambah transkrip suara. Gerakan detail bisa terlewat.
+
+### Perkiraan spesifikasi (belum diuji)
+
+| Fitur  | Perkiraan                          |
+| ------ | ---------------------------------- |
+| Suara  | RAM 8 GB, whisper model kecil      |
+| Gambar | RAM 8 GB, agak lambat tanpa GPU    |
+| Video  | RAM 16 GB, disarankan dengan GPU   |
+
+### Versi llama.cpp
+
+Terpasang di PC pengembang: `1.2.0-dev (build 13852, commit 9bee00577)`, Windows x86_64.
+Setelah diuji lancar, kunci versi ini di `scripts/unduh-binaries.ps1` (saat ini masih mengunduh yang terbaru).
+
+### Cara kerja dengan asisten AI
+
+- Satu file skrip per aba-aba ("lanjut"), berupa file, bukan ZIP.
+- Sebutkan lokasi simpan, penjelasan singkat.
+- Jangan ubah dua baris `source(none)` / `@source` di awal `src/lib/input.css`.
+- Teks baru di antarmuka harus dua bahasa.
+
+### Ditunda
+
+Pencarian isi dokumen lokal.
+
+## Rencana jangka panjang
 
 Agentic AI Workflow: pemakaian alat (berkas dan dokumen), alur kerja multi-langkah, dan persetujuan pengguna sebelum tindakan berisiko.
 
