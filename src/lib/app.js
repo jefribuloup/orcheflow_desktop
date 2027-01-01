@@ -597,6 +597,7 @@ const jalankan = (namaFile) =>
   kerjakan(() => t("proses.memuat"), async () => {
     berjalan = null;
     await invoke("jalankan_model", { namaFile, gpu: pakaiGpu, konteks });
+    window.konteksAktif = konteks;
     berjalan = namaFile;
     const alat = pakaiGpu ? "GPU" : "CPU";
     const kunci = `${alat}:${namaFile}`;
