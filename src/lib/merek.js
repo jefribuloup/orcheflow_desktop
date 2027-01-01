@@ -1,8 +1,5 @@
 // Saran merek model saat pengguna mengetik di kolom pencarian.
-//
-// Logo TIDAK disertakan karena merek dagang. Jika sudah punya izin atau aturan
-// pemiliknya membolehkan, simpan logo resmi (tanpa diubah) sebagai
-// src/assets/merek/<id>.png. Selama file tidak ada, yang tampil huruf awal.
+// Logo tidak disertakan karena merek dagang.
 (() => {
   // cari = kata untuk Hugging Face (null = hanya tersedia di cloud).
   const MEREK = [
@@ -28,16 +25,6 @@
     return el;
   };
 
-  function lencana({ id, nama }) {
-    const kotak = buat("span", "saran-logo", nama[0]);
-    kotak.setAttribute("aria-hidden", "true");
-    const gambar = new Image();
-    gambar.alt = "";
-    gambar.onload = () => kotak.replaceChildren(gambar);
-    gambar.src = `assets/merek/${id}.png`;
-    return kotak;
-  }
-
   // Cocok jika awal nama merek atau pemiliknya sama dengan yang diketik.
   const cocok = (m, ketik) =>
     [m.nama, m.pemilik, m.cari ?? ""].some((teks) => teks.toLowerCase().startsWith(ketik));
@@ -57,7 +44,8 @@
         ...hasil.map((m) => {
           const tombol = buat("button", "saran-pilih");
           tombol.type = "button";
-          tombol.append(lencana(m), buat("strong", "", m.nama), buat("span", "saran-pemilik", m.pemilik));
+          // Nama pemilik langsung di samping nama merek.
+          tombol.append(buat("strong", "", m.nama), buat("span", "text-xs opacity-60", m.pemilik));
           // Jaga fokus tetap di kolom agar daftar tidak tertutup sebelum diklik.
           tombol.addEventListener("mousedown", (e) => e.preventDefault());
           tombol.addEventListener("click", () => {
