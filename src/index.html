@@ -178,6 +178,31 @@
           <button type="button" data-bahasa="id">Indonesia</button>
           <button type="button" data-bahasa="en">English</button>
         </div>
+
+        <!-- Teks dua bagian di bawah diatur lib/app.js sesuai bahasa. -->
+        <h3 id="judul-lokasi">Lokasi penyimpanan model</h3>
+        <p id="lokasi-path" class="font-semibold break-all"></p>
+        <label class="mt-2 flex items-center gap-2">
+          <input id="lokasi-pindahkan" type="checkbox" checked>
+          <span id="teks-pindahkan">Pindahkan model yang sudah ada</span>
+        </label>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button id="btn-pilih-lokasi" type="button" class="tombol">Pilih folder</button>
+          <button id="btn-lokasi-bawaan" type="button" class="tombol">Kembali ke bawaan</button>
+        </div>
+        <p id="lokasi-status" role="status" class="catatan mt-2"></p>
+
+        <h3><label id="judul-konteks" for="pilih-konteks">Panjang konteks (model offline)</label></h3>
+        <select id="pilih-konteks" class="isian max-w-sm">
+          <option value="2048">2.048</option>
+          <option value="4096" selected>4.096</option>
+          <option value="8192">8.192</option>
+          <option value="16384">16.384</option>
+          <option value="32768">32.768</option>
+          <option value="65536">65.536</option>
+          <option value="131072">131.072</option>
+        </select>
+        <p id="catatan-konteks" class="catatan mt-2">Makin besar, makin banyak RAM terpakai. Berlaku saat model dijalankan ulang.</p>
       </section>
 
       <section class="halaman v-perangkat" aria-labelledby="judul-perangkat">
