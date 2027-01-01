@@ -69,14 +69,129 @@ impl Drop for KunciUnduh {
     }
 }
 
-pub fn folder_model(app: &AppHandle) -> Result<PathBuf, String> {
-    let folder = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("models");
+// Pilihan folder pengguna disimpan dalam file kecil di folder data aplikasi.
+const FILE_LOKASI: &str = "lokasi-model.txt";
+
+fn folder_data(app: &AppHandle) -> Result<PathBuf, String> {
+    let folder = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     Ok(folder)
+}
+
+fn lokasi_pilihan(app: &AppHandle) -> Option<PathBuf> {
+    let isi = std::fs::read_to_string(folder_data(app).ok()?.join(FILE_LOKASI)).ok()?;
+    let isi = isi.trim();
+    (!isi.is_empty()).then(|| PathBuf::from(isi))
+}
+
+pub fn folder_model(app: &AppHandle) -> Result<PathBuf, String> {
+    let folder = match lokasi_pilihan(app) {
+        Some(folder) => folder,
+        None => folder_data(app)?.join("models"),
+    };
+    std::fs::create_dir_all(&folder)
+        .map_err(|_| "Folder model tidak bisa diakses. Periksa lokasinya di Pengaturan.".to_string())?;
+    Ok(folder)
+}
+
+#[derive(Serialize)]
+pub struct Lokasi {
+    pub path: String,
+    pub bawaan: bool,
+}
+
+#[tauri::command]
+pub async fn lokasi_model(app: AppHandle) -> Result<Lokasi, String> {
+    let pilihan = lokasi_pilihan(&app);
+    let bawaan = pilihan.is_none();
+    let path = match pilihan {
+        Some(p) => p,
+        None => folder_data(&app)?.join("models"),
+    };
+    Ok(Lokasi {
+        path: path.to_string_lossy().into_owned(),
+        bawaan,
+    })
+}
+
+// Pindah satu file. Antar-drive tidak bisa rename, jadi disalin lalu dihapus.
+async fn pindah_file(asal: &Path, tujuan: &Path) -> Result<(), String> {
+    if tokio::fs::rename(asal, tujuan).await.is_ok() {
+        return Ok(());
+    }
+    if let Err(e) = tokio::fs::copy(asal, tujuan).await {
+        let _ = tokio::fs::remove_file(tujuan).await;
+        return Err(format!("Gagal memindahkan model: {e}"));
+    }
+    tokio::fs::remove_file(asal).await.map_err(|e| e.to_string())
+}
+
+// Daftar file model (termasuk mmproj dan unduhan yang dijeda) relatif terhadap folder.
+fn file_model(folder: &Path) -> Vec<PathBuf> {
+    ["", "mmproj"]
+        .iter()
+        .filter_map(|sub| Some((sub, std::fs::read_dir(folder.join(sub)).ok()?)))
+        .flat_map(|(sub, isi)| {
+            isi.filter_map(Result::ok)
+                .filter(|e| e.path().is_file())
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().to_ascii_lowercase();
+                    n.ends_with(".gguf") || n.ends_with(".part")
+                })
+                .map(move |e| Path::new(sub).join(e.file_name()))
+        })
+        .collect()
+}
+
+/// folder = None mengembalikan ke lokasi bawaan. Model yang berjalan harus dihentikan dulu.
+#[tauri::command]
+pub async fn atur_lokasi_model(
+    app: AppHandle,
+    folder: Option<String>,
+    pindahkan: bool,
+) -> Result<(), String> {
+    if !SEDANG_UNDUH.lock().map_err(|e| e.to_string())?.is_empty() {
+        return Err("Tunggu atau jeda unduhan sebelum mengubah lokasi".into());
+    }
+    let bawaan = folder_data(&app)?.join("models");
+    let baru = folder.map(PathBuf::from).unwrap_or_else(|| bawaan.clone());
+    if !baru.is_absolute() {
+        return Err("Lokasi folder tidak valid".into());
+    }
+
+    // Pastikan folder baru bisa ditulisi.
+    let uji = baru.join(".uji-tulis");
+    std::fs::create_dir_all(baru.join("mmproj"))
+        .and_then(|_| std::fs::write(&uji, b"ok"))
+        .map_err(|_| "Folder ini tidak bisa ditulisi. Pilih folder lain.".to_string())?;
+    let _ = std::fs::remove_file(uji);
+
+    let lama = lokasi_pilihan(&app).unwrap_or_else(|| bawaan.clone());
+    if pindahkan && lama.canonicalize().ok() != baru.canonicalize().ok() {
+        let mut selesai: Vec<PathBuf> = Vec::new();
+        for relatif in file_model(&lama) {
+            let tujuan = baru.join(&relatif);
+            if tujuan.exists() {
+                continue;
+            }
+            if let Err(pesan) = pindah_file(&lama.join(&relatif), &tujuan).await {
+                // Gagal di tengah jalan: kembalikan yang sudah dipindah.
+                for r in selesai {
+                    let _ = pindah_file(&baru.join(&r), &lama.join(&r)).await;
+                }
+                return Err(pesan);
+            }
+            selesai.push(relatif);
+        }
+    }
+
+    let catatan = folder_data(&app)?.join(FILE_LOKASI);
+    if baru == bawaan {
+        let _ = std::fs::remove_file(catatan);
+    } else {
+        std::fs::write(catatan, baru.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 // Hanya menerima nama file .gguf tanpa path, agar tidak keluar dari folder model.
