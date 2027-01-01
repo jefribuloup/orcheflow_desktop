@@ -89,6 +89,15 @@ pub fn path_model(app: &AppHandle, nama_file: &str) -> Result<PathBuf, String> {
     Ok(folder_model(app)?.join(nama_file))
 }
 
+// File mmproj disimpan di subfolder dengan nama sama seperti modelnya,
+// sehingga tidak ikut tampil di daftar model.
+pub fn path_mmproj(app: &AppHandle, nama_file: &str) -> Result<PathBuf, String> {
+    path_model(app, nama_file)?; // validasi nama
+    let folder = folder_model(app)?.join("mmproj");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    Ok(folder.join(nama_file))
+}
+
 async fn cek_gguf(path: &Path) -> Result<(), String> {
     let mut file = tokio::fs::File::open(path)
         .await
@@ -129,12 +138,17 @@ pub async fn unduh_model(app: AppHandle, id: String) -> Result<String, String> {
         .find(|m| m.id == id)
         .ok_or("Model tidak ada di katalog")?;
 
-    simpan_model(app, model).await
+    simpan_model(app, model, None).await
 }
 
 // Unduh hasil pencarian. URL disusun di sini, hanya dari penerbit yang dikenal.
 #[tauri::command]
-pub async fn unduh_model_online(app: AppHandle, repo: String, file: String) -> Result<String, String> {
+pub async fn unduh_model_online(
+    app: AppHandle,
+    repo: String,
+    file: String,
+    mmproj: Option<String>,
+) -> Result<String, String> {
     let aman = |s: &str| {
         !s.is_empty()
             && !s.starts_with('.')
@@ -145,6 +159,12 @@ pub async fn unduh_model_online(app: AppHandle, repo: String, file: String) -> R
     if !PENERBIT.contains(&penerbit) || !aman(nama_repo) || !aman(&file) {
         return Err("Sumber model tidak diizinkan".into());
     }
+    if let Some(m) = &mmproj {
+        if !aman(m) || !m.ends_with(".gguf") {
+            return Err("Sumber model tidak diizinkan".into());
+        }
+    }
+    let url_mmproj = mmproj.map(|m| format!("https://huggingface.co/{repo}/resolve/main/{m}"));
 
     let model = Model {
         id: nama.to_string(),
@@ -155,21 +175,47 @@ pub async fn unduh_model_online(app: AppHandle, repo: String, file: String) -> R
         lisensi: String::new(),
         url: format!("https://huggingface.co/{repo}/resolve/main/{file}"),
     };
-    simpan_model(app, model).await
+    simpan_model(app, model, url_mmproj).await
 }
 
-async fn simpan_model(app: AppHandle, model: Model) -> Result<String, String> {
+async fn simpan_model(app: AppHandle, model: Model, url_mmproj: Option<String>) -> Result<String, String> {
     if !model.url.starts_with("https://") {
         return Err("URL model harus HTTPS".into());
     }
 
     let nama_file = format!("{}.gguf", model.id);
     let tujuan = path_model(&app, &nama_file)?;
-    if tujuan.exists() {
+    // mmproj yang belum ada tetap diunduh, walau modelnya sudah terpasang.
+    let pendamping = match url_mmproj {
+        Some(url) => Some((url, path_mmproj(&app, &nama_file)?)).filter(|(_, p)| !p.exists()),
+        None => None,
+    };
+    if tujuan.exists() && pendamping.is_none() {
         return Ok(nama_file);
     }
 
     let _kunci = KunciUnduh::ambil(&nama_file)?;
+
+    // mmproj diunduh lebih dulu, agar model baru muncul setelah semuanya lengkap.
+    if let Some((url, akhir)) = pendamping {
+        let bagian = akhir.with_extension("part");
+        let info = Model {
+            id: model.id.clone(),
+            nama: model.nama.clone(),
+            kelas: Vec::new(),
+            ukuran_gb: 0.0,
+            ram_min_gb: 0.0,
+            lisensi: String::new(),
+            url,
+        };
+        unduh_ke(&app, &info, &nama_file, &bagian).await?;
+        tokio::fs::rename(&bagian, &akhir)
+            .await
+            .map_err(|e| e.to_string())?;
+        if tujuan.exists() {
+            return Ok(nama_file);
+        }
+    }
 
     // File .part dibiarkan saat dijeda atau terputus, agar bisa dilanjutkan.
     let sementara = tujuan.with_extension("part");
@@ -193,6 +239,11 @@ pub async fn hentikan_unduhan(app: AppHandle, nama_file: String, hapus: bool) ->
     } else if hapus {
         // Unduhan sedang dijeda: cukup buang file sebagiannya.
         let _ = tokio::fs::remove_file(tujuan.with_extension("part")).await;
+        let mmproj = path_mmproj(&app, &nama_file)?;
+        let _ = tokio::fs::remove_file(mmproj.with_extension("part")).await;
+        if !tujuan.exists() {
+            let _ = tokio::fs::remove_file(mmproj).await;
+        }
     }
     Ok(())
 }
@@ -298,6 +349,7 @@ pub async fn impor_model(app: AppHandle, sumber: String) -> Result<String, Strin
 #[tauri::command]
 pub async fn hapus_model(app: AppHandle, nama_file: String) -> Result<(), String> {
     let path = path_model(&app, &nama_file)?;
+    let _ = tokio::fs::remove_file(path_mmproj(&app, &nama_file)?).await;
     tokio::fs::remove_file(path)
         .await
         .map_err(|e| e.to_string())
