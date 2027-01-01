@@ -7,8 +7,9 @@ const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 
-// Konteks model 4096 token, jadi riwayat dibatasi agar tersisa ruang untuk jawaban.
-const BATAS_HURUF = 6000;
+// Riwayat model offline mengikuti konteks yang sedang aktif (sekitar 1,5 huruf
+// per token), agar tersisa ruang untuk jawaban.
+const batasOffline = () => Math.round((window.konteksAktif ?? 4096) * 1.5);
 const BATAS_HURUF_CLOUD = 20000; // Model cloud punya konteks lebih besar.
 const SISTEM = {
   role: "system",
@@ -221,7 +222,7 @@ async function kirim() {
   }
   // Diisi oleh cloud.js saat pengguna memilih model cloud.
   const cloud = window.modelCloud;
-  const batas = cloud ? BATAS_HURUF_CLOUD : BATAS_HURUF;
+  const batas = cloud ? BATAS_HURUF_CLOUD : batasOffline();
   if (teks.length > batas) {
     status(() => t("chat.terlalu_panjang", { batas }));
     return;
