@@ -12,7 +12,7 @@ use futures_util::StreamExt;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::models::path_model;
+use crate::models::{path_model, path_mmproj};
 
 // Penanda saat pengguna menekan tombol berhenti.
 static BATALKAN: AtomicBool = AtomicBool::new(false);
@@ -94,6 +94,9 @@ pub async fn jalankan_model(
             "llama-server"
         });
 
+    // mmproj (jika ada) membuat model bisa menerima gambar atau suara.
+    let mmproj = path_mmproj(&app, &nama_file)?;
+
     runtime.matikan();
 
     let port = port_kosong()?;
@@ -108,12 +111,20 @@ pub async fn jalankan_model(
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
+    let pakai_mmproj = mmproj.exists();
+    if pakai_mmproj {
+        perintah.arg("--mmproj").arg(&mmproj);
+    }
+
     // GPU: pindahkan semua lapisan ke GPU. CPU: jangan sentuh GPU sama sekali.
     let pakai_gpu = gpu.unwrap_or(false);
     if pakai_gpu {
         perintah.args(["-ngl", "99"]);
     } else {
         perintah.args(["--device", "none", "-ngl", "0"]);
+        if pakai_mmproj {
+            perintah.arg("--no-mmproj-offload");
+        }
     }
 
     #[cfg(windows)]
