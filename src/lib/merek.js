@@ -31,7 +31,7 @@
 
   function pasang(idKolom, sesudah, offline) {
     const kolom = document.getElementById(idKolom);
-    const daftar = buat("ul", "saran");
+    const daftar = buat("ul", "saran w-fit min-w-48 max-w-full pr-1");
     daftar.hidden = true;
     document.querySelector(sesudah).after(daftar);
     let memilih = false;
