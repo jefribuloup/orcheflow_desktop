@@ -26,6 +26,8 @@ pub struct ModelOnline {
     status: &'static str,
     /// Kemampuan asli model: "teks", "gambar", "suara", "video", "kode", "penalaran".
     kemampuan: Vec<&'static str>,
+    /// File pendamping untuk membaca gambar/suara/video. Diunduh bersama model.
+    mmproj: Option<String>,
 }
 
 // File pendamping tidak bisa dipakai mengobrol sendiri.
@@ -174,7 +176,24 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
                 })
             })?;
             let nama = file["path"].as_str()?.to_string();
-            let ukuran = file["size"].as_u64()? as f64 / 1024f64.powi(3);
+            // Pilih mmproj terkecil di repo yang sama, jika ada.
+            let pendamping = pohon.as_array()?.iter()
+                .filter(|f| {
+                    let p = f["path"].as_str().unwrap_or("").to_ascii_lowercase();
+                    p.contains("mmproj") && p.ends_with(".gguf") && !p.contains('/')
+                })
+                .min_by_key(|f| f["size"].as_u64().unwrap_or(u64::MAX));
+            let mmproj = pendamping.and_then(|f| f["path"].as_str()).map(str::to_string);
+            let ukuran_mmproj = pendamping.and_then(|f| f["size"].as_u64()).unwrap_or(0);
+            // Ukuran total yang diunduh: model ditambah mmproj.
+            let ukuran = (file["size"].as_u64()? + ukuran_mmproj) as f64 / 1024f64.powi(3);
+            // Tanpa mmproj, model tidak bisa menerima gambar, suara, atau video.
+            let mut bisa = kemampuan(m);
+            if mmproj.is_none() {
+                bisa.retain(|k| !matches!(*k, "gambar" | "suara" | "video"));
+            } else if !bisa.iter().any(|k| matches!(*k, "gambar" | "suara" | "video")) {
+                bisa.push("gambar");
+            }
             let ram_min = ukuran + 1.5;
             let muat = hw.ram_total_gb >= ram_min;
             if !muat && !tampil_semua {
@@ -192,7 +211,8 @@ pub async fn cari_model_online(kata: String) -> Result<Vec<ModelOnline>, String>
                 ukuran_gb: (ukuran * 100.0).round() / 100.0,
                 ram_min_gb: bulat(ram_min),
                 lisensi,
-                kemampuan: kemampuan(m),
+                kemampuan: bisa,
+                mmproj,
                 unduhan: m["downloads"].as_u64().unwrap_or(0),
                 status: if !muat {
                     "tidak_cocok"
