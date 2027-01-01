@@ -45,8 +45,20 @@
 
         <!-- Menempel di atas saat halaman digulir. -->
         <div id="progres" class="lengket" hidden>
-          <p id="progres-teks" class="text-sm"></p>
-          <progress id="progres-bar" max="100" aria-label="Progres unduhan"></progress>
+          <!-- Baris diisi lib/app.js, satu per model yang diunduh. -->
+          <div class="max-h-48 overflow-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="opacity-70">
+                <tr>
+                  <th class="py-1 pr-3" data-i18n="unduh.model">Model</th>
+                  <th class="py-1 pr-3" data-i18n="unduh.ukuran">Ukuran</th>
+                  <th class="w-2/5 py-1 pr-3" data-i18n="unduh.progres">Progres</th>
+                  <th class="py-1" data-i18n="unduh.status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-unduh"></tbody>
+            </table>
+          </div>
         </div>
 
         <input type="radio" name="sub" id="sub-cari" class="sr-only">
