@@ -3,7 +3,7 @@
 // tokio (fitur "fs", "io-util").
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -15,7 +15,10 @@ use crate::recommend::Model;
 
 const KATALOG: &str = include_str!("../../catalog/models.json");
 
-static SEDANG_UNDUH: AtomicBool = AtomicBool::new(false);
+const MAKS_UNDUHAN: usize = 3;
+
+// Nama file yang sedang diunduh.
+static SEDANG_UNDUH: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 #[derive(Debug, Serialize)]
 pub struct ModelTerpasang {
@@ -30,12 +33,28 @@ struct Progres {
     total: Option<u64>,
 }
 
-// Melepas kunci unduhan saat fungsi selesai, termasuk saat gagal.
-struct KunciUnduh;
+// Melepas tempat unduhan saat fungsi selesai, termasuk saat gagal.
+struct KunciUnduh(String);
+
+impl KunciUnduh {
+    fn ambil(nama_file: &str) -> Result<Self, String> {
+        let mut daftar = SEDANG_UNDUH.lock().map_err(|e| e.to_string())?;
+        if daftar.iter().any(|n| n == nama_file) {
+            return Err("Model ini sedang diunduh".into());
+        }
+        if daftar.len() >= MAKS_UNDUHAN {
+            return Err("Maksimal 3 unduhan sekaligus".into());
+        }
+        daftar.push(nama_file.to_string());
+        Ok(Self(nama_file.to_string()))
+    }
+}
 
 impl Drop for KunciUnduh {
     fn drop(&mut self) {
-        SEDANG_UNDUH.store(false, Ordering::SeqCst);
+        if let Ok(mut daftar) = SEDANG_UNDUH.lock() {
+            daftar.retain(|n| n != &self.0);
+        }
     }
 }
 
@@ -139,10 +158,7 @@ async fn simpan_model(app: AppHandle, model: Model) -> Result<String, String> {
         return Ok(nama_file);
     }
 
-    if SEDANG_UNDUH.swap(true, Ordering::SeqCst) {
-        return Err("Masih ada unduhan yang berjalan".into());
-    }
-    let _kunci = KunciUnduh;
+    let _kunci = KunciUnduh::ambil(&nama_file)?;
 
     let sementara = tujuan.with_extension("part");
     let hasil = unduh_ke(&app, &model, &sementara).await;
