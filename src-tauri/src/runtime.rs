@@ -17,6 +17,11 @@ use crate::models::{path_model, path_mmproj};
 // Penanda saat pengguna menekan tombol berhenti.
 static BATALKAN: AtomicBool = AtomicBool::new(false);
 
+// Panjang konteks (token): bawaan dan batas yang diterima.
+const KONTEKS_BAWAAN: u32 = 4096;
+const KONTEKS_MIN: u32 = 1024;
+const KONTEKS_MAKS: u32 = 131_072;
+
 #[derive(Default)]
 pub struct Runtime(Mutex<Option<Server>>);
 
@@ -77,6 +82,7 @@ pub async fn jalankan_model(
     runtime: State<'_, Runtime>,
     nama_file: String,
     gpu: Option<bool>,
+    konteks: Option<u32>,
 ) -> Result<String, String> {
     let model = path_model(&app, &nama_file)?;
     if !model.exists() {
@@ -107,7 +113,9 @@ pub async fn jalankan_model(
         .arg("-m")
         .arg(model)
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-        .args(["-c", "4096"])
+        // -np 1: seluruh konteks dipakai satu percakapan.
+        .args(["-c", &konteks.unwrap_or(KONTEKS_BAWAAN).clamp(KONTEKS_MIN, KONTEKS_MAKS).to_string()])
+        .args(["-np", "1"])
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
