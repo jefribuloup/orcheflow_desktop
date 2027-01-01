@@ -91,6 +91,51 @@ function siapkanGpu() {
   };
 }
 
+// Perkiraan kemampuan berdasarkan total RAM. Angka awal, perlu diuji di perangkat nyata.
+function tampilkanAnalisa(hw) {
+  let wadah = $("analisa");
+  if (!wadah) {
+    wadah = buat("div", "", "mt-6 grid gap-2");
+    wadah.id = "analisa";
+    $("fitur").after(wadah);
+  }
+  const en = bahasa === "en";
+  const ram = hw.ram_total_gb;
+  const nilai = (minimal, ideal) => (ram >= ideal ? "disarankan" : ram >= minimal ? "lambat" : "tidak_cocok");
+  const baris = [
+    [en ? "Chat and text editing" : "Obrolan dan edit teks", nilai(3, 7)],
+    [en ? "Reading images" : "Membaca gambar", nilai(6, 12)],
+    [en ? "Understanding audio" : "Memahami suara", nilai(6, 12)],
+  ].map(([nama, status]) => {
+    const p = labelStatus(status, "");
+    p.prepend(buat("strong", nama, "w-56 font-semibold"));
+    return p;
+  });
+
+  wadah.replaceChildren(
+    buat("h3", en ? "What this device can run" : "Kemampuan yang bisa dijalankan"),
+    ...baris,
+    buat(
+      "p",
+      en
+        ? "Estimate based on total RAM. Video understanding and editing images, audio, or video are not available yet."
+        : "Perkiraan berdasarkan total RAM. Memahami video serta mengedit gambar, suara, atau video belum tersedia.",
+      "text-sm opacity-70",
+    ),
+  );
+}
+
+// Saat pertama kali dibuka, tampilkan hasil analisa perangkat.
+function bukaPertama() {
+  try {
+    if (localStorage.getItem("orcheflow-sudah-analisa")) return;
+    localStorage.setItem("orcheflow-sudah-analisa", "ya");
+  } catch {
+    return;
+  }
+  $("tab-perangkat").checked = true;
+}
+
 function tampilkanPerangkat() {
   const hw = rekomendasi.hardware;
 
@@ -108,6 +153,8 @@ function tampilkanPerangkat() {
     ...data.flatMap(([nama, nilai]) => [buat("dt", nama, "opacity-70"), buat("dd", nilai)]),
   );
   $("fitur").textContent = t("perangkat.fitur", { daftar: rekomendasi.fitur.map(dariRust).join(", ") });
+  tampilkanAnalisa(hw);
+  bukaPertama();
 }
 
 // Unduhan sesi ini: nama file -> { nama, gb, diterima, persen, status, galat }
@@ -260,8 +307,8 @@ const FITUR_MODEL = {
   teks: ["Obrolan dan edit teks", "Chat and text editing", true],
   kode: ["Bantuan kode", "Coding help", true],
   penalaran: ["Penalaran", "Reasoning", true],
-  gambar: ["Membaca gambar", "Reads images", false],
-  suara: ["Memahami suara", "Understands audio", false],
+  gambar: ["Membaca gambar", "Reads images", true],
+  suara: ["Memahami suara", "Understands audio", true],
   video: ["Memahami video", "Understands video", false],
 };
 
@@ -531,7 +578,11 @@ async function cariOnline(peristiwa) {
 }
 
 const unduhOnline = (model) =>
-  unduhDiLatar(model.file, model.nama, model.ukuran_gb, "unduh_model_online", { repo: model.repo, file: model.file });
+  unduhDiLatar(model.file, model.nama, model.ukuran_gb, "unduh_model_online", {
+    repo: model.repo,
+    file: model.file,
+    mmproj: model.mmproj,
+  });
 
 // Hasil uji kecepatan per model dan alat, berlaku selama aplikasi terbuka.
 const hasilUji = new Map();
