@@ -20,6 +20,8 @@ pub fn run() {
             hardware::cek_pemakaian,
             recommend::rekomendasi_model,
             models::daftar_model,
+            models::lokasi_model,
+            models::atur_lokasi_model,
             models::unduh_model,
             models::unduh_model_online,
             jelajah::cari_model_online,
