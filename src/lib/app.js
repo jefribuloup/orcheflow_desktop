@@ -110,12 +110,15 @@ function tampilkanPerangkat() {
   $("fitur").textContent = t("perangkat.fitur", { daftar: rekomendasi.fitur.map(dariRust).join(", ") });
 }
 
-// Nama file model yang sedang diunduh, untuk animasi pada tombolnya.
-let sedangUnduh = null;
-// Rincian unduhan untuk bar di halaman Model dan di menu samping.
-let unduhan = null; // { nama, persen, mb }
+// Unduhan sesi ini: nama file -> { nama, gb, diterima, persen, status, galat }
+const unduhan = new Map();
+const MAKS_UNDUHAN = 3; // sama dengan batas di models.rs
 
-// Kotak unduhan di menu samping, dibuat sekali.
+const yangBerjalan = () => [...unduhan.values()].filter((u) => u.status === "jalan");
+const sedangUnduh = (namaFile) => unduhan.get(namaFile)?.status === "jalan";
+const penuh = () => yangBerjalan().length >= MAKS_UNDUHAN;
+
+// Ringkasan di menu samping, dibuat sekali.
 function kotakUnduhan() {
   let kotak = $("unduhan-sisi");
   if (!kotak) {
@@ -123,36 +126,62 @@ function kotakUnduhan() {
     kotak.id = "unduhan-sisi";
     const bar = buat("progress");
     bar.max = 100;
-    kotak.append(buat("p", "", "text-xs break-all"), bar);
+    kotak.append(buat("p", "", "text-xs"), bar);
     $("status").after(kotak);
   }
   return kotak;
 }
 
+const ukuranTeks = (gb) => (gb ? `${angka(gb)} GB` : "…");
+
+function barisUnduhan(u) {
+  const tr = buat("tr", "", "border-t border-garis align-top dark:border-white/10");
+  const bar = buat("progress");
+  bar.max = 100;
+  if (u.status === "selesai") bar.value = 100;
+  else if (u.persen !== null) bar.value = u.persen;
+  bar.setAttribute("aria-label", u.nama);
+
+  const mb = (u.diterima / 1024 ** 2).toFixed(0);
+  const rinci = buat("span", u.persen !== null ? `${u.persen.toFixed(0)}% (${mb} MB)` : `${mb} MB`, "text-xs opacity-70");
+  const progres = buat("td", "", "py-2 pr-3");
+  progres.append(bar, rinci);
+
+  const en = bahasa === "en";
+  const status = {
+    jalan: en ? "Downloading" : "Mengunduh",
+    selesai: en ? "Done" : "Selesai",
+    gagal: `${en ? "Failed" : "Gagal"}: ${dariRust(u.galat)}`,
+  }[u.status];
+
+  tr.append(
+    buat("td", u.nama, "max-w-40 break-words py-2 pr-3"),
+    buat("td", ukuranTeks(u.gb), "whitespace-nowrap py-2 pr-3"),
+    progres,
+    buat("td", status, "py-2"),
+  );
+  return tr;
+}
+
 function tampilkanUnduhan() {
+  const aktif = yangBerjalan();
+  $("progres").hidden = !unduhan.size;
+  $("tabel-unduh").replaceChildren(...[...unduhan.values()].map(barisUnduhan));
+
   const kotak = kotakUnduhan();
-  kotak.hidden = !unduhan;
-  $("progres").hidden = !unduhan;
-  if (!unduhan) return;
-
-  const { nama, persen, mb } = unduhan;
-  const rincian =
-    persen !== null ? `${persen.toFixed(0)}% (${mb} MB)` : mb !== null ? `${mb} MB` : t("proses.menghubungi");
-  const teks = `${t("proses.mengunduh", { nama }).replace(/…$/, "")} · ${rincian}`;
-
-  for (const [label, bar] of [
-    [$("progres-teks"), $("progres-bar")],
-    [kotak.firstElementChild, kotak.lastElementChild],
-  ]) {
-    label.textContent = teks;
-    bar.setAttribute("aria-label", teks);
-    if (persen === null) bar.removeAttribute("value");
-    else bar.value = persen;
-  }
+  kotak.hidden = !aktif.length;
+  if (!aktif.length) return;
+  const persen = aktif.reduce((jumlah, u) => jumlah + (u.persen ?? 0), 0) / aktif.length;
+  const total = aktif.reduce((jumlah, u) => jumlah + u.gb, 0);
+  kotak.firstElementChild.textContent =
+    bahasa === "en"
+      ? `Downloading ${aktif.length} models (${ukuranTeks(total)}) · ${persen.toFixed(0)}%`
+      : `Mengunduh ${aktif.length} model (${ukuranTeks(total)}) · ${persen.toFixed(0)}%`;
+  kotak.lastElementChild.value = persen;
 }
 
 function tandaiUnduh(btn, namaFile) {
-  if (sedangUnduh !== namaFile) return;
+  if (!sedangUnduh(namaFile)) return;
   btn.textContent = bahasa === "en" ? "Downloading" : "Mengunduh";
   delete btn.dataset.ikon;
   btn.classList.add("memuat");
@@ -221,7 +250,7 @@ function barisKatalog(m, nama) {
     }
     unduh(m);
   });
-  btn.disabled = ada || !online || !m.disk_cukup || sedangUnduh !== null;
+  btn.disabled = ada || !online || !m.disk_cukup || penuh();
   tandaiUnduh(btn, `${m.id}.gguf`);
 
   const li = baris(m.nama, t("model.lisensi", { gb: angka(m.ukuran_gb), lisensi: m.lisensi }), btn);
@@ -310,24 +339,25 @@ async function kerjakan(pesan, tugas) {
   }
 }
 
-// Unduhan berjalan di latar: obrolan dan menjalankan model tetap bisa dipakai.
-async function unduhDiLatar(namaFile, nama, perintah, argumen) {
-  if (sedangUnduh) return;
-  sedangUnduh = namaFile;
-  unduhan = { nama, persen: null, mb: null };
+// Beberapa unduhan berjalan di latar: obrolan dan menjalankan model tetap bisa dipakai.
+async function unduhDiLatar(namaFile, nama, gb, perintah, argumen) {
+  if (sedangUnduh(namaFile) || penuh()) return;
+  const u = { nama, gb, diterima: 0, persen: null, status: "jalan", galat: "" };
+  unduhan.set(namaFile, u);
   tampilkanUnduhan();
   tampilkanModel();
 
   let hasil;
   try {
     await invoke(perintah, argumen);
+    u.status = "selesai";
     hasil = () => t("proses.selesai_unduh", { nama });
   } catch (e) {
+    u.status = "gagal";
+    u.galat = String(e);
     hasil = () => `${nama}: ${dariRust(e)}`;
   }
 
-  sedangUnduh = null;
-  unduhan = null;
   tampilkanUnduhan();
   try {
     terpasang = await invoke("daftar_model");
@@ -339,7 +369,7 @@ async function unduhDiLatar(namaFile, nama, perintah, argumen) {
 }
 
 const unduh = (model) =>
-  unduhDiLatar(`${model.id}.gguf`, model.nama, "unduh_model", { id: model.id });
+  unduhDiLatar(`${model.id}.gguf`, model.nama, model.ukuran_gb, "unduh_model", { id: model.id });
 
 // --- Pencarian model online (Hugging Face) ---
 
@@ -365,7 +395,7 @@ function barisOnline(m, nama) {
   else if (!navigator.onLine) label = t("tombol.perlu_internet");
 
   const btn = tombol(label, () => unduhOnline(m));
-  btn.disabled = ada || !navigator.onLine || !diskCukup || sedangUnduh !== null;
+  btn.disabled = ada || !navigator.onLine || !diskCukup || penuh();
   tandaiUnduh(btn, m.file);
 
   const li = baris(
@@ -433,7 +463,7 @@ async function cariOnline(peristiwa) {
 }
 
 const unduhOnline = (model) =>
-  unduhDiLatar(model.file, model.nama, "unduh_model_online", { repo: model.repo, file: model.file });
+  unduhDiLatar(model.file, model.nama, model.ukuran_gb, "unduh_model_online", { repo: model.repo, file: model.file });
 
 // Hasil uji kecepatan per model dan alat, berlaku selama aplikasi terbuka.
 const hasilUji = new Map();
@@ -537,10 +567,12 @@ async function mulai() {
   }
   try {
     await listen("progres-unduh", ({ payload }) => {
-      if (!unduhan) return;
-      const { diterima, total } = payload;
-      unduhan.mb = (diterima / 1024 ** 2).toFixed(0);
-      unduhan.persen = total ? (diterima / total) * 100 : null;
+      const { id, diterima, total } = payload;
+      const u = unduhan.get(`${id}.gguf`);
+      if (!u) return;
+      u.diterima = diterima;
+      u.persen = total ? (diterima / total) * 100 : null;
+      if (total) u.gb = total / 1024 ** 3;
       tampilkanUnduhan();
     });
     [rekomendasi, terpasang] = await Promise.all([
