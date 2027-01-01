@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -19,6 +20,15 @@ const MAKS_UNDUHAN: usize = 3;
 
 // Nama file yang sedang diunduh.
 static SEDANG_UNDUH: Mutex<Vec<String>> = Mutex::new(Vec::new());
+// Permintaan berhenti per nama file: true = batalkan, false = jeda.
+static PERMINTAAN: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
+
+// Ambil permintaan untuk file ini, jika ada.
+fn permintaan(nama_file: &str) -> Option<bool> {
+    let mut daftar = PERMINTAAN.lock().ok()?;
+    let i = daftar.iter().position(|(n, _)| n == nama_file)?;
+    Some(daftar.remove(i).1)
+}
 
 #[derive(Debug, Serialize)]
 pub struct ModelTerpasang {
@@ -46,6 +56,7 @@ impl KunciUnduh {
             return Err("Maksimal 3 unduhan sekaligus".into());
         }
         daftar.push(nama_file.to_string());
+        permintaan(nama_file); // buang sisa permintaan lama
         Ok(Self(nama_file.to_string()))
     }
 }
@@ -160,12 +171,9 @@ async fn simpan_model(app: AppHandle, model: Model) -> Result<String, String> {
 
     let _kunci = KunciUnduh::ambil(&nama_file)?;
 
+    // File .part dibiarkan saat dijeda atau terputus, agar bisa dilanjutkan.
     let sementara = tujuan.with_extension("part");
-    let hasil = unduh_ke(&app, &model, &sementara).await;
-    if let Err(pesan) = hasil {
-        let _ = tokio::fs::remove_file(&sementara).await;
-        return Err(pesan);
-    }
+    unduh_ke(&app, &model, &nama_file, &sementara).await?;
 
     tokio::fs::rename(&sementara, &tujuan)
         .await
@@ -173,22 +181,68 @@ async fn simpan_model(app: AppHandle, model: Model) -> Result<String, String> {
     Ok(nama_file)
 }
 
-async fn unduh_ke(app: &AppHandle, model: &Model, tujuan: &Path) -> Result<(), String> {
-    let respons = reqwest::get(&model.url)
-        .await
-        .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Gagal mengunduh: {e}"))?;
-    let total = respons.content_length();
+/// Jeda (hapus = false) atau batalkan (hapus = true) sebuah unduhan.
+#[tauri::command]
+pub async fn hentikan_unduhan(app: AppHandle, nama_file: String, hapus: bool) -> Result<(), String> {
+    let tujuan = path_model(&app, &nama_file)?;
+    let aktif = SEDANG_UNDUH.lock().map_err(|e| e.to_string())?.contains(&nama_file);
+    if aktif {
+        let mut daftar = PERMINTAAN.lock().map_err(|e| e.to_string())?;
+        daftar.retain(|(n, _)| n != &nama_file);
+        daftar.push((nama_file, hapus));
+    } else if hapus {
+        // Unduhan sedang dijeda: cukup buang file sebagiannya.
+        let _ = tokio::fs::remove_file(tujuan.with_extension("part")).await;
+    }
+    Ok(())
+}
 
-    let mut file = tokio::fs::File::create(tujuan)
+async fn unduh_ke(app: &AppHandle, model: &Model, nama_file: &str, tujuan: &Path) -> Result<(), String> {
+    let ada = tokio::fs::metadata(tujuan).await.map_or(0, |m| m.len());
+    let mut kirim = reqwest::Client::new().get(&model.url);
+    if ada > 0 {
+        kirim = kirim.header("Range", format!("bytes={ada}-"));
+    }
+    let respons = kirim.send().await.map_err(|e| format!("Gagal mengunduh: {e}"))?;
+    if respons.status().as_u16() == 416 {
+        // File sebagian tidak cocok lagi: buang, unduh berikutnya mulai dari awal.
+        let _ = tokio::fs::remove_file(tujuan).await;
+    }
+    let respons = respons.error_for_status().map_err(|e| format!("Gagal mengunduh: {e}"))?;
+
+    // 206 = server melanjutkan dari posisi terakhir. Selain itu mulai dari nol.
+    let lanjut = respons.status().as_u16() == 206;
+    let mut diterima = if lanjut { ada } else { 0 };
+    let total = respons.content_length().map(|sisa| sisa + diterima);
+
+    let mut file = tokio::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(lanjut)
+        .truncate(!lanjut)
+        .open(tujuan)
         .await
         .map_err(|e| e.to_string())?;
     let mut aliran = respons.bytes_stream();
-    let mut diterima = 0u64;
-    let mut dilaporkan = 0u64;
+    let mut dilaporkan = diterima;
 
-    while let Some(potongan) = aliran.next().await {
-        let potongan = potongan.map_err(|e| format!("Unduhan terputus: {e}"))?;
+    loop {
+        if let Some(batal) = permintaan(nama_file) {
+            file.flush().await.map_err(|e| e.to_string())?;
+            drop(file);
+            if batal {
+                let _ = tokio::fs::remove_file(tujuan).await;
+                return Err("Unduhan dibatalkan".into());
+            }
+            return Err("Unduhan dijeda".into());
+        }
+
+        // Batas 1 detik agar jeda tetap direspons saat koneksi macet.
+        let potongan = match tokio::time::timeout(Duration::from_secs(1), aliran.next()).await {
+            Err(_) => continue,
+            Ok(None) => break,
+            Ok(Some(p)) => p.map_err(|e| format!("Unduhan terputus: {e}"))?,
+        };
         file.write_all(&potongan).await.map_err(|e| e.to_string())?;
         diterima += potongan.len() as u64;
 
@@ -207,7 +261,12 @@ async fn unduh_ke(app: &AppHandle, model: &Model, tujuan: &Path) -> Result<(), S
     }
 
     file.flush().await.map_err(|e| e.to_string())?;
-    cek_gguf(tujuan).await
+    drop(file);
+    if let Err(pesan) = cek_gguf(tujuan).await {
+        let _ = tokio::fs::remove_file(tujuan).await;
+        return Err(pesan);
+    }
+    Ok(())
 }
 
 #[tauri::command]
