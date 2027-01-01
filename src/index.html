@@ -63,7 +63,7 @@
           <!-- Pencarian model online. Teksnya diatur app.js sesuai bahasa. -->
           <h3 id="jelajah-judul">Cari model online sesuai perangkat</h3>
           <form id="form-jelajah" class="flex gap-2">
-            <input id="jelajah-kata" type="search" class="isian" maxlength="50" placeholder="Misalnya qwen, gemma (boleh kosong)">
+            <input id="jelajah-kata" autocomplete="off" spellcheck="false" type="search" class="isian" maxlength="50" placeholder="Misalnya qwen, gemma (boleh kosong)">
             <button id="btn-jelajah" data-ikon="cari" type="submit" class="tombol">Cari model</button>
           </form>
           <p id="jelajah-status" role="status" class="catatan mt-2"></p>
@@ -139,7 +139,7 @@
 
         <p id="cloud-status" role="status" class="catatan mt-3"></p>
         <label class="sr-only" for="cloud-cari">Cari model</label>
-        <input id="cloud-cari" type="search" class="isian mt-2" placeholder="Cari model…" data-i18n-placeholder="cloud.cari" hidden>
+        <input id="cloud-cari" autocomplete="off" spellcheck="false" type="search" class="isian mt-2" placeholder="Cari model…" data-i18n-placeholder="cloud.cari" hidden>
         <ul id="daftar-cloud"></ul>
       </section>
 
