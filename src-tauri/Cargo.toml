@@ -21,6 +21,7 @@ getrandom = "0.2"
 sysinfo = "0.33"
 rusqlite = { version = "0.32", features = ["bundled"] }
 aes-gcm = "0.10"
+sha2 = "0.10"
 keyring = { version = "3", features = ["windows-native"] }
 reqwest = { version = "0.12", features = ["stream", "json"] }
 futures-util = "0.3"
