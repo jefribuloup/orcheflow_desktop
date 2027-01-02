@@ -21,7 +21,7 @@ pub struct HardwareInfo {
     pub gpu: Vec<String>,
     /// VRAM GPU NVIDIA terbesar. None jika tidak terdeteksi.
     pub vram_gb: Option<f64>,
-    /// Sisa ruang pada drive data pengguna. None jika tidak terdeteksi.
+    /// Sisa ruang pada drive folder model. None jika tidak terdeteksi.
     pub disk_kosong_gb: Option<f64>,
 }
 
@@ -92,11 +92,23 @@ fn disk_kosong_gb() -> Option<f64> {
         .map(|d| ke_gb(d.available_space()))
 }
 
-// Folder data aplikasi di Windows; folder sementara sebagai cadangan.
+// Folder model pilihan pengguna; jika tidak ada, drive data aplikasi.
 fn dirs_data() -> std::path::PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(Into::into)
-        .unwrap_or_else(std::env::temp_dir)
+    folder_pilihan().unwrap_or_else(|| {
+        std::env::var_os("APPDATA")
+            .map(Into::into)
+            .unwrap_or_else(std::env::temp_dir)
+    })
+}
+
+// Catatan lokasi yang ditulis models.rs. Nama folder mengikuti identifier di tauri.conf.json.
+fn folder_pilihan() -> Option<std::path::PathBuf> {
+    let catatan = std::path::PathBuf::from(std::env::var_os("APPDATA")?)
+        .join("com.lontaraacca.orcheflow")
+        .join("lokasi-model.txt");
+    let isi = std::fs::read_to_string(catatan).ok()?;
+    let isi = isi.trim();
+    (!isi.is_empty()).then(|| isi.into())
 }
 
 // Jalankan perintah tanpa memunculkan jendela konsol.
