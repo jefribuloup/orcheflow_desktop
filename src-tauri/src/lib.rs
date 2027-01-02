@@ -51,6 +51,7 @@ pub fn run() {
             cloud::daftar_model_cloud,
             cloud::kirim_pesan_cloud,
             cloud::hentikan_jawaban_cloud,
+            cloud::buka_halaman_kunci,
             riwayat::simpan_percakapan,
             riwayat::daftar_percakapan,
             riwayat::buka_percakapan,
