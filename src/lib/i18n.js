@@ -194,6 +194,29 @@ const DARI_RUST = [
   [/^Gagal menghubungi Hugging Face: (.*)$/, "Could not reach Hugging Face: $1"],
   [/^Repo model tidak valid$/, "Invalid model repository"],
   [/^Sumber model tidak diizinkan$/, "Model source is not allowed"],
+  // Agent
+  [/^Pemeriksaan OpenCode terlalu lama$/, "Checking OpenCode took too long"],
+  [/^Menjalankan agent baru didukung di Windows$/, "Running agents is only supported on Windows for now"],
+  [/^Folder proyek tidak ditemukan$/, "Project folder not found"],
+  [/^Model ini tidak mendukung pemanggilan alat$/, "This model does not support tool calling"],
+  [/^Konteks minimal 32\.768\..*$/, "Context must be at least 32,768. Raise it in Settings, then restart the model."],
+  [/^OpenCode tidak bisa dijalankan: (.*)$/, "Could not start OpenCode: $1"],
+  // Server, lokasi model, dan riwayat
+  [/^Port (\d+) sedang dipakai program lain\..*$/, "Port $1 is used by another program. Close it and try again."],
+  [/^Deteksi GPU terlalu lama$/, "GPU detection took too long"],
+  [/^Deteksi GPU gagal$/, "GPU detection failed"],
+  [/^Tunggu atau jeda unduhan sebelum mengubah lokasi$/, "Wait for or pause downloads before changing the location"],
+  [/^Lokasi folder tidak valid$/, "Invalid folder location"],
+  [/^Folder ini tidak bisa ditulisi\..*$/, "This folder is not writable. Choose another one."],
+  [/^Folder model tidak bisa diakses\..*$/, "Cannot access the model folder. Check its location in Settings."],
+  [/^Gagal memindahkan model: (.*)$/, "Could not move models: $1"],
+  [/^Kunci riwayat gagal diakses: (.*)$/, "Could not access the history key: $1"],
+  [/^Kunci riwayat rusak$/, "The history key is corrupted"],
+  [/^Enkripsi riwayat gagal$/, "History encryption failed"],
+  [/^Riwayat tidak bisa dibuka dengan kunci ini$/, "History cannot be opened with this key"],
+  [/^Riwayat gagal diakses: (.*)$/, "Could not access history: $1"],
+  [/^Riwayat rusak: (.*)$/, "History is corrupted: $1"],
+  [/^Gagal membuka browser: (.*)$/, "Could not open the browser: $1"],
 ];
 
 function ambil(kunci, bawaan) {
