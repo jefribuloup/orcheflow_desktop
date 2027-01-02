@@ -474,6 +474,7 @@ function tampilkanModel() {
   isiDropdownOffline();
   $("btn-impor").disabled = sibuk;
   $("pakai-gpu").disabled = sibuk || !daftarGpu().length;
+  tampilkanSambungan();
 }
 
 // Jalankan satu pekerjaan, kunci tombol selama proses, lalu segarkan daftar.
@@ -709,6 +710,85 @@ window.jalankanLokal = async (namaFile) => {
   return berjalan === namaFile;
 };
 
+// ---- Sambungan ke agent ----
+const KONTEKS_AGENT = 32768;
+const RAM_AGENT_GB = 15; // nominal 16 GB, RAM terbaca sedikit lebih kecil
+
+let hasilSalin = null; // { model, alat } atau { galat } setelah tombol ditekan
+
+function tampilkanSambungan() {
+  const btn = $("btn-salin-sambungan");
+  if (!btn) return;
+  $("judul-sambungan").textContent = teksJelajah("Sambungkan ke agent", "Connect to an agent");
+  $("batas-sambungan").textContent = teksJelajah(
+    "Untuk agent coding: model yang mendukung pemanggilan alat, konteks minimal 32.768, perkiraan RAM minimal 16 GB, lebih baik dengan GPU.",
+    "For coding agents: a model with tool calling, at least 32,768 context, about 16 GB RAM or more, ideally with a GPU.",
+  );
+  $("catatan-kunci").textContent = teksJelajah(
+    "Pengaturan yang disalin berisi API key lokal. Jangan dibagikan.",
+    "The copied settings contain your local API key. Do not share them.",
+  );
+  btn.textContent = teksJelajah("Salin pengaturan sambungan", "Copy connection settings");
+  btn.disabled = !berjalan || sibuk;
+
+  // Pesan hasil salin hanya berlaku untuk model yang masih berjalan.
+  if (hasilSalin?.model !== undefined && (hasilSalin.model !== berjalan || sibuk)) hasilSalin = null;
+
+  const pesan = [];
+  if (hasilSalin?.galat) pesan.push(dariRust(hasilSalin.galat));
+  else if (hasilSalin) pesan.push(teksJelajah("Pengaturan disalin.", "Settings copied."));
+  else if (!berjalan) pesan.push(teksJelajah("Jalankan model dulu untuk menyalin pengaturan.", "Run a model first to copy the settings."));
+
+  if (hasilSalin?.alat === false) {
+    pesan.push(teksJelajah("Model ini tidak mendukung pemanggilan alat, pilih model lain untuk agent.", "This model does not support tool calling; pick another one for agents."));
+  } else if (hasilSalin?.alat === null) {
+    pesan.push(teksJelajah("Dukungan pemanggilan alat model ini tidak diketahui.", "Tool calling support for this model is unknown."));
+  }
+
+  const aktif = berjalan ? (window.konteksAktif ?? konteks) : konteks;
+  if (aktif < KONTEKS_AGENT) {
+    pesan.push(
+      teksJelajah(
+        `Peringatan: konteks ${angka(aktif)} di bawah 32.768. Naikkan di Pengaturan lalu jalankan ulang model.`,
+        `Warning: context ${angka(aktif)} is below 32,768. Raise it in Settings, then restart the model.`,
+      ),
+    );
+  }
+
+  if (rekomendasi) {
+    const ram = rekomendasi.hardware.ram_total_gb;
+    const kurang = [];
+    if (ram < RAM_AGENT_GB) kurang.push(teksJelajah(`RAM ${angka(ram)} GB di bawah 16 GB`, `${angka(ram)} GB RAM is below 16 GB`));
+    if (!daftarGpu().length) kurang.push(teksJelajah("tidak ada GPU", "no GPU"));
+    pesan.push(
+      kurang.length
+        ? teksJelajah(`Perangkat terbatas untuk agent: ${kurang.join(", ")}.`, `Limited device for agents: ${kurang.join(", ")}.`)
+        : teksJelajah("RAM dan GPU perangkat memadai untuk agent.", "This device's RAM and GPU are adequate for agents."),
+    );
+  }
+
+  $("sambungan-status").textContent = pesan.join(" ");
+}
+
+async function salinSambungan() {
+  try {
+    const info = await invoke("info_sambungan");
+    if (!info) throw "Belum ada model yang berjalan";
+    await navigator.clipboard.writeText(
+      [
+        `Base URL: ${info.url}/v1`,
+        `API Key: ${info.kunci}`,
+        `Model: ${info.alias}`,
+        `Context: ${info.konteks}`,
+      ].join("\n"),
+    );
+    hasilSalin = { model: berjalan, alat: info.alat };
+  } catch (e) {
+    hasilSalin = { galat: String(e?.message ?? e) };
+  }
+  tampilkanSambungan();
+}
+
 // ---- Pengaturan: lokasi model dan panjang konteks ----
 
 let lokasi = null;
@@ -785,6 +865,7 @@ function siapkanSetelan() {
       localStorage.setItem("orcheflow-konteks", pilihan.value);
     } catch {}
     if (berjalan) status(() => teksJelajah("Jalankan ulang model agar konteks baru berlaku.", "Restart the model to apply the new context."));
+    tampilkanSambungan();
   });
   $("btn-pilih-lokasi").addEventListener("click", async () => {
     try {
@@ -805,6 +886,7 @@ window.addEventListener("bahasa-berubah", () => {
   tampilkanUnduhan();
   tampilkanJelajah();
   tampilkanSetelan();
+  tampilkanSambungan();
   if (!rekomendasi) return;
   tampilkanPerangkat();
   siapkanGpu();
@@ -816,6 +898,8 @@ async function mulai() {
   tampilkanUnduhan();
   tampilkanJelajah();
   siapkanSetelan();
+  $("btn-salin-sambungan")?.addEventListener("click", salinSambungan);
+  tampilkanSambungan();
   periksaGpu();
   $("form-jelajah").addEventListener("submit", cariOnline);
   // Hapus hasil lama begitu kolom pencarian dikosongkan.
