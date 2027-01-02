@@ -717,6 +717,7 @@ const RAM_AGENT_GB = 15; // nominal 16 GB, RAM terbaca sedikit lebih kecil
 let hasilSalin = null; // { model, alat } atau { galat } setelah tombol ditekan
 
 function tampilkanSambungan() {
+  tampilkanApps();
   const btn = $("btn-salin-sambungan");
   if (!btn) return;
   $("judul-sambungan").textContent = teksJelajah("Sambungkan ke agent", "Connect to an agent");
@@ -787,6 +788,77 @@ async function salinSambungan() {
     hasilSalin = { galat: String(e?.message ?? e) };
   }
   tampilkanSambungan();
+}
+
+// ---- Apps: agent coding ----
+let versiAgen; // undefined = sedang diperiksa, null = belum terpasang
+let galatApps = "";
+let hasilApps = ""; // "dibuka" setelah berhasil
+let membuka = false;
+
+async function periksaAgen() {
+  try {
+    versiAgen = await invoke("cek_agen");
+    galatApps = "";
+  } catch (e) {
+    versiAgen = null;
+    galatApps = String(e);
+  }
+  tampilkanApps();
+}
+
+function tampilkanApps() {
+  const btn = $("btn-jalankan-opencode");
+  if (!btn) return;
+  $("catatan-apps").textContent = teksJelajah(
+    "Jalankan agent coding dengan model di perangkat. Butuh model yang mendukung pemanggilan alat dan konteks minimal 32.768.",
+    "Run a coding agent with a model on this device. Needs a model with tool calling and at least 32,768 context.",
+  );
+  $("ket-opencode").textContent =
+    versiAgen === undefined
+      ? teksJelajah("Memeriksa…", "Checking…")
+      : versiAgen === null
+        ? teksJelajah("Belum terpasang. Pasang sendiri: npm install -g opencode-ai", "Not installed. Install it yourself: npm install -g opencode-ai")
+        : teksJelajah(`Terpasang, versi ${versiAgen}`, `Installed, version ${versiAgen}`);
+  btn.textContent = teksJelajah("Jalankan", "Run");
+
+  const aktif = berjalan ? (window.konteksAktif ?? konteks) : konteks;
+  const halangan = !berjalan
+    ? teksJelajah("Jalankan model dulu.", "Run a model first.")
+    : aktif < KONTEKS_AGENT
+      ? teksJelajah("Naikkan konteks ke 32.768 di Pengaturan, lalu jalankan ulang model.", "Raise the context to 32,768 in Settings, then restart the model.")
+      : "";
+  btn.disabled = !versiAgen || !!halangan || sibuk || membuka;
+
+  const pesan = [];
+  if (galatApps) pesan.push(dariRust(galatApps));
+  else if (hasilApps) pesan.push(teksJelajah("OpenCode dibuka di jendela baru.", "OpenCode opened in a new window."));
+  if (halangan) pesan.push(halangan);
+  if (rekomendasi && (rekomendasi.hardware.ram_total_gb < RAM_AGENT_GB || !daftarGpu().length)) {
+    pesan.push(teksJelajah("Perangkat ini terbatas untuk agent: disarankan RAM 16 GB dan GPU.", "This device is limited for agents: 16 GB RAM and a GPU are recommended."));
+  }
+  $("apps-status").textContent = pesan.join(" ");
+}
+
+async function jalankanAgen() {
+  galatApps = hasilApps = "";
+  membuka = true;
+  tampilkanApps();
+  try {
+    const folder = await open({
+      directory: true,
+      multiple: false,
+      title: teksJelajah("Pilih folder proyek untuk OpenCode", "Choose a project folder for OpenCode"),
+    });
+    if (folder) {
+      await invoke("jalankan_agen", { folder });
+      hasilApps = "dibuka";
+    }
+  } catch (e) {
+    galatApps = String(e);
+  }
+  membuka = false;
+  tampilkanApps();
 }
 
 // ---- Pengaturan: lokasi model dan panjang konteks ----
@@ -899,6 +971,10 @@ async function mulai() {
   tampilkanJelajah();
   siapkanSetelan();
   $("btn-salin-sambungan")?.addEventListener("click", salinSambungan);
+  $("btn-jalankan-opencode")?.addEventListener("click", jalankanAgen);
+  // Periksa lagi tiap tab dibuka, misalnya setelah OpenCode baru dipasang.
+  $("tab-apps")?.addEventListener("change", periksaAgen);
+  periksaAgen();
   tampilkanSambungan();
   periksaGpu();
   $("form-jelajah").addEventListener("submit", cariOnline);
