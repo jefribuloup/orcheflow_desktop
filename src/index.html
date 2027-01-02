@@ -6,12 +6,17 @@
   <title>OrcheFlow Desktop</title>
   <link rel="stylesheet" href="assets/app.css">
   <script type="module" src="lib/i18n.js"></script>
+  <script type="module" src="lib/pemuat.js"></script>
   <script type="module" src="lib/app.js"></script>
   <script type="module" src="lib/merek.js"></script>
   <script type="module" src="lib/cloud.js"></script>
   <script type="module" src="lib/chat.js"></script>
 </head>
 <body>
+  <!-- Preloader, ditutup oleh lib/pemuat.js setelah halaman siap. -->
+  <div id="pemuat" class="pemuat" role="status">
+    <p id="pemuat-teks" class="pemuat-teks">Memproses Halaman...</p>
+  </div>
   <!-- Pilihan halaman, diatur sepenuhnya lewat CSS. -->
   <input type="radio" name="tab" id="tab-model" class="sr-only" checked>
   <input type="radio" name="tab" id="tab-chat" class="sr-only">
