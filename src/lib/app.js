@@ -857,3 +857,21 @@ async function mulai() {
 }
 
 mulai();
+
+// ---- Cegah halaman dimuat ulang ----
+// F5, Ctrl+R, dan menu klik kanan "Refresh" dimatikan.
+window.addEventListener(
+  "keydown",
+  (e) => {
+    const muatUlang =
+      e.key === "F5" || e.key === "BrowserRefresh" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r");
+    if (muatUlang) e.preventDefault();
+  },
+  true,
+);
+
+// Menu klik kanan tetap ada di kolom ketik dan saat ada teks terpilih (untuk salin).
+window.addEventListener("contextmenu", (e) => {
+  const kolomKetik = e.target.closest?.("input, textarea");
+  if (!kolomKetik && !String(window.getSelection())) e.preventDefault();
+});
