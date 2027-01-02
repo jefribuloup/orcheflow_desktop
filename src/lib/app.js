@@ -925,7 +925,7 @@ function tampilkanApps() {
       versi === undefined
         ? teksJelajah("Memeriksa…", "Checking…")
         : versi === null
-          ? `${teksJelajah("Belum terpasang. Pasang sendiri:", "Not installed. Install it yourself:")} ${app.pasang}`
+          ? `${teksJelajah("Belum ada di perangkat Anda. Yuk, pasang dengan:", "Not on your device yet. Get it ready with:")} ${app.pasang}`
           : `${teksJelajah("Terpasang", "Installed")}, ${versi}`;
     keterangan.textContent = `${teksJelajah(...app.fungsi)}. ${keadaan}`;
     btn.textContent = teksJelajah("Jalankan", "Run");
