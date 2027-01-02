@@ -1,4 +1,5 @@
-# Mengunduh llama-server (llama.cpp, Windows CPU x64) ke src-tauri/binaries.
+# Mengunduh llama-server (llama.cpp, Windows x64 Vulkan) ke src-tauri/binaries.
+# Paket Vulkan mendukung GPU NVIDIA, AMD, dan Intel, dan tetap jalan di CPU.
 # Jalankan dari folder proyek:
 #   powershell -ExecutionPolicy Bypass -File scripts\unduh-binaries.ps1
 
@@ -14,10 +15,10 @@ Write-Host 'Mencari rilis llama.cpp terbaru...'
 $rilis = Invoke-RestMethod 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20'
 $aset = $rilis |
     ForEach-Object { $_.assets } |
-    Where-Object { $_.name -match '^llama-.+-bin-win-cpu-x64\.zip$' } |
+    Where-Object { $_.name -match '^llama-.+-bin-win-vulkan-x64\.zip$' } |
     Select-Object -First 1
 
-if (-not $aset) { throw 'Paket Windows CPU x64 tidak ditemukan.' }
+if (-not $aset) { throw 'Paket Windows Vulkan x64 tidak ditemukan.' }
 
 try {
     New-Item -ItemType Directory -Force -Path $sementara, $tujuan | Out-Null
