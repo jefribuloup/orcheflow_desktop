@@ -807,71 +807,150 @@ async function salinSambungan() {
 }
 
 // ---- Apps: agent coding ----
-let versiAgen; // undefined = sedang diperiksa, null = belum terpasang
-let galatApps = "";
-let hasilApps = ""; // "dibuka" setelah berhasil
+const APPS = [
+  {
+    id: "opencode",
+    nama: "OpenCode",
+    fungsi: ["Agent coding di terminal", "Terminal coding agent"],
+    pasang: "npm install -g opencode-ai",
+  },
+  {
+    id: "aider",
+    nama: "Aider",
+    fungsi: ["Edit kode berbasis Git, ringan", "Lightweight Git-based code editing"],
+    pasang: "python -m pip install aider-install && aider-install",
+  },
+  {
+    id: "goose",
+    nama: "Goose",
+    fungsi: ["Agent serbaguna", "General-purpose agent"],
+    pasang: "Goose CLI: block.github.io/goose",
+  },
+  {
+    id: "qwen",
+    nama: "Qwen Code",
+    fungsi: ["Agent coding", "Coding agent"],
+    pasang: "npm install -g @qwen-code/qwen-code",
+  },
+];
+
+const versiApps = new Map(); // id -> versi, null = belum terpasang, tidak ada = diperiksa
+const barisApps = new Map(); // id -> { keterangan, tombol }
+let sumberApps = "offline";
+let pesanApps = () => "";
 let membuka = false;
 
 async function periksaAgen() {
-  try {
-    versiAgen = await invoke("cek_agen");
-    galatApps = "";
-  } catch (e) {
-    versiAgen = null;
-    galatApps = String(e);
+  await Promise.all(
+    APPS.map(async ({ id }) => {
+      try {
+        versiApps.set(id, await invoke("cek_agen", { aplikasi: id }));
+      } catch {
+        versiApps.set(id, null);
+      }
+      tampilkanApps();
+    }),
+  );
+}
+
+// Baris dibuat sekali, isinya diperbarui oleh tampilkanApps.
+function buatBarisApps() {
+  for (const app of APPS) {
+    const li = buat("li", "", "flex items-center justify-between gap-4 rounded-xl border border-garis px-4 py-3 dark:border-white/10");
+    const info = buat("div", "", "min-w-0");
+    const keterangan = buat("p", "", "text-sm opacity-70 break-words select-text");
+    info.append(buat("p", app.nama, "font-medium"), keterangan);
+    const btn = buat("button", "", "tombol");
+    btn.type = "button";
+    btn.dataset.ikon = "jalankan";
+    btn.addEventListener("click", () => jalankanAgen(app));
+    li.append(info, btn);
+    $("daftar-apps").append(li);
+    barisApps.set(app.id, { keterangan, tombol: btn });
   }
-  tampilkanApps();
+  for (const el of $("sumber-apps").children) {
+    el.addEventListener("click", () => {
+      sumberApps = el.dataset.sumber;
+      pesanApps = () => "";
+      tampilkanApps();
+    });
+  }
+  window.addEventListener("sumber-berubah", tampilkanApps);
+  window.addEventListener("online", tampilkanApps);
+  window.addEventListener("offline", tampilkanApps);
+}
+
+// Alasan agent belum bisa dijalankan pada tab yang dipilih.
+function halanganApps() {
+  if (sumberApps === "online") {
+    if (!navigator.onLine) return teksJelajah("Tidak ada koneksi internet.", "No internet connection.");
+    if (!window.modelCloud) {
+      return teksJelajah(
+        "Di menu Cloud, isi API key Anda lalu tekan Pakai pada satu model.",
+        "In Cloud, enter your API key and press Use on a model.",
+      );
+    }
+    return "";
+  }
+  if (!berjalan) return teksJelajah("Jalankan model dulu.", "Run a model first.");
+  if ((window.konteksAktif ?? konteks) < KONTEKS_AGENT) {
+    return teksJelajah(
+      "Naikkan konteks ke 32.768 di Pengaturan, lalu jalankan ulang model.",
+      "Raise the context to 32,768 in Settings, then restart the model.",
+    );
+  }
+  return "";
 }
 
 function tampilkanApps() {
-  const btn = $("btn-jalankan-opencode");
-  if (!btn) return;
-  $("catatan-apps").textContent = teksJelajah(
-    "Jalankan agent coding dengan model di perangkat. Butuh model yang mendukung pemanggilan alat dan konteks minimal 32.768.",
-    "Run a coding agent with a model on this device. Needs a model with tool calling and at least 32,768 context.",
-  );
-  $("ket-opencode").textContent =
-    versiAgen === undefined
-      ? teksJelajah("Memeriksa…", "Checking…")
-      : versiAgen === null
-        ? teksJelajah("Belum terpasang. Pasang sendiri: npm install -g opencode-ai", "Not installed. Install it yourself: npm install -g opencode-ai")
-        : teksJelajah(`Terpasang, versi ${versiAgen}`, `Installed, version ${versiAgen}`);
-  btn.textContent = teksJelajah("Jalankan", "Run");
+  if (!barisApps.size) return;
+  const online = sumberApps === "online";
+  for (const el of $("sumber-apps").children) el.setAttribute("aria-pressed", String(el.dataset.sumber === sumberApps));
 
-  const aktif = berjalan ? (window.konteksAktif ?? konteks) : konteks;
-  const halangan = !berjalan
-    ? teksJelajah("Jalankan model dulu.", "Run a model first.")
-    : aktif < KONTEKS_AGENT
-      ? teksJelajah("Naikkan konteks ke 32.768 di Pengaturan, lalu jalankan ulang model.", "Raise the context to 32,768 in Settings, then restart the model.")
-      : "";
-  btn.disabled = !versiAgen || !!halangan || sibuk || membuka;
+  $("catatan-apps").textContent = online
+    ? teksJelajah(
+        `Memakai model cloud dengan API key Anda sendiri${window.modelCloud ? ` (${window.modelCloud.model})` : ""}. Lebih ringan untuk perangkat spek rendah, butuh internet. Isi proyek dikirim ke penyedia, dan kuota gratis cepat habis. Buka hanya folder yang Anda percaya.`,
+        `Uses a cloud model with your own API key${window.modelCloud ? ` (${window.modelCloud.model})` : ""}. Lighter on low-spec devices and needs internet. Project content is sent to the provider, and free quotas run out quickly. Only open folders you trust.`,
+      )
+    : teksJelajah(
+        "Memakai model di perangkat, tanpa internet. Butuh model yang mendukung pemanggilan alat dan konteks minimal 32.768. Disarankan RAM 16 GB dan GPU.",
+        "Uses the model on this device, no internet needed. Needs a model with tool calling and at least 32,768 context. 16 GB RAM and a GPU are recommended.",
+      );
 
-  const pesan = [];
-  if (galatApps) pesan.push(dariRust(galatApps));
-  else if (hasilApps) pesan.push(teksJelajah("OpenCode dibuka di jendela baru.", "OpenCode opened in a new window."));
-  if (halangan) pesan.push(halangan);
-  if (rekomendasi && (rekomendasi.hardware.ram_total_gb < RAM_AGENT_GB || !daftarGpu().length)) {
-    pesan.push(teksJelajah("Perangkat ini terbatas untuk agent: disarankan RAM 16 GB dan GPU.", "This device is limited for agents: 16 GB RAM and a GPU are recommended."));
+  const halangan = halanganApps();
+  for (const app of APPS) {
+    const { keterangan, tombol: btn } = barisApps.get(app.id);
+    const versi = versiApps.get(app.id);
+    const keadaan =
+      versi === undefined
+        ? teksJelajah("Memeriksa…", "Checking…")
+        : versi === null
+          ? `${teksJelajah("Belum terpasang. Pasang sendiri:", "Not installed. Install it yourself:")} ${app.pasang}`
+          : `${teksJelajah("Terpasang", "Installed")}, ${versi}`;
+    keterangan.textContent = `${teksJelajah(...app.fungsi)}. ${keadaan}`;
+    btn.textContent = teksJelajah("Jalankan", "Run");
+    btn.disabled = !versi || !!halangan || membuka || (!online && sibuk);
   }
-  $("apps-status").textContent = pesan.join(" ");
+  $("apps-status").textContent = [pesanApps(), halangan].filter(Boolean).join(" ");
 }
 
-async function jalankanAgen() {
-  galatApps = hasilApps = "";
+async function jalankanAgen(app) {
+  pesanApps = () => "";
   membuka = true;
   tampilkanApps();
   try {
     const folder = await open({
       directory: true,
       multiple: false,
-      title: teksJelajah("Pilih folder proyek untuk OpenCode", "Choose a project folder for OpenCode"),
+      title: teksJelajah(`Pilih folder proyek untuk ${app.nama}`, `Choose a project folder for ${app.nama}`),
     });
     if (folder) {
-      await invoke("jalankan_agen", { folder });
-      hasilApps = "dibuka";
+      const cloud = sumberApps === "online" ? window.modelCloud : null;
+      await invoke("jalankan_agen", { aplikasi: app.id, folder, cloud });
+      pesanApps = () => teksJelajah(`${app.nama} dibuka di jendela baru.`, `${app.nama} opened in a new window.`);
     }
   } catch (e) {
-    galatApps = String(e);
+    pesanApps = () => dariRust(e);
   }
   membuka = false;
   tampilkanApps();
@@ -990,7 +1069,7 @@ async function mulai() {
   tampilkanJelajah();
   siapkanSetelan();
   $("btn-salin-sambungan")?.addEventListener("click", salinSambungan);
-  $("btn-jalankan-opencode")?.addEventListener("click", jalankanAgen);
+  buatBarisApps();
   // Periksa lagi tiap tab dibuka, misalnya setelah OpenCode baru dipasang.
   $("tab-apps")?.addEventListener("change", periksaAgen);
   periksaAgen();
