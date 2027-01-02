@@ -166,3 +166,20 @@ pub async fn kirim_pesan_cloud(
 pub fn hentikan_jawaban_cloud() {
     BATALKAN.store(true, Ordering::SeqCst);
 }
+
+/// Buka halaman pembuatan API key di browser bawaan.
+/// Hanya alamat di daftar ini yang bisa dibuka.
+#[tauri::command]
+pub fn buka_halaman_kunci(penyedia: String) -> Result<(), String> {
+    let alamat = match penyedia.as_str() {
+        "openrouter" => "https://openrouter.ai/keys",
+        "gemini" => "https://aistudio.google.com/apikey",
+        "nvidia" => "https://build.nvidia.com",
+        _ => return Err("Penyedia tidak dikenal".into()),
+    };
+    std::process::Command::new("explorer")
+        .arg(alamat)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Gagal membuka browser: {e}"))
+}
