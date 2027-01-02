@@ -54,6 +54,7 @@ fn daftar_teks(nilai: &Value) -> Vec<String> {
 #[tauri::command]
 pub async fn daftar_model_cloud(penyedia: String, kunci: String) -> Result<Vec<ModelCloud>, String> {
     let klien = reqwest::Client::new();
+    periksa_kunci(&klien, &penyedia, kunci.trim()).await?;
     // Endpoint asli Gemini memberi deskripsi, endpoint format OpenAI tidak.
     let gemini = penyedia == "gemini";
     let permintaan = if gemini {
@@ -182,4 +183,32 @@ pub fn buka_halaman_kunci(penyedia: String) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("Gagal membuka browser: {e}"))
+}
+
+// Daftar model OpenRouter dan NVIDIA bisa dibuka tanpa key yang sah,
+// jadi key diperiksa dulu. Gemini sudah menolak key salah saat memuat daftar.
+async fn periksa_kunci(klien: &reqwest::Client, penyedia: &str, kunci: &str) -> Result<(), String> {
+    match penyedia {
+        "openrouter" => {
+            if !kunci.starts_with("sk-or-") {
+                return Err("API key ditolak. Ini bukan key OpenRouter (diawali sk-or-).".into());
+            }
+            let respons = klien
+                .get(format!("{}/key", alamat(penyedia)?))
+                .bearer_auth(kunci)
+                .timeout(Duration::from_secs(30))
+                .send()
+                .await
+                .map_err(|e| format!("Gagal terhubung: {e}"))?;
+            if !respons.status().is_success() {
+                return Err(pesan_galat(respons.status()));
+            }
+        }
+        // NVIDIA hanya diperiksa formatnya. Keabsahannya baru diketahui saat obrolan.
+        "nvidia" if !kunci.starts_with("nvapi-") => {
+            return Err("API key ditolak. Ini bukan key NVIDIA (diawali nvapi-).".into());
+        }
+        _ => {}
+    }
+    Ok(())
 }
