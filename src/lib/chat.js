@@ -215,6 +215,8 @@ function pasangAksi(isi, pesan) {
   li.append(baris);
 }
 
+window.speechSynthesis?.getVoices();
+
 function hentikanSuara() {
   window.speechSynthesis?.cancel();
   if (dibacakan) dibacakan.dataset.ikon = "suara";
@@ -232,12 +234,19 @@ function bacakan(el, teks) {
   const ujaran = new SpeechSynthesisUtterance(teks.replace(/```[\s\S]*?```/g, " ").replace(/[*#`_]/g, ""));
   ujaran.lang = bahasa === "en" ? "en-US" : "id-ID";
   const suara = bicara.getVoices();
-  ujaran.voice = suara.find((v) => v.lang.startsWith(ujaran.lang.slice(0, 2))) ?? null;
-  if (suara.length && !ujaran.voice) {
+  const cocok = suara.find((v) => v.lang.toLowerCase().startsWith(ujaran.lang.slice(0, 2)));
+  // Tanpa suara sesuai bahasa, tetap dibacakan memakai suara yang ada di Windows.
+  const pengganti = suara.find((v) => v.localService && v.default) ?? suara.find((v) => v.localService) ?? suara[0];
+  const dipakai = cocok ?? pengganti ?? null;
+  if (dipakai) {
+    ujaran.voice = dipakai;
+    ujaran.lang = dipakai.lang;
+  }
+  if (!cocok && dipakai) {
     status(() =>
       tulis(
-        "Suara Indonesia belum terpasang. Tambahkan di Windows: Pengaturan > Waktu & bahasa > Ucapan.",
-        "No voice installed for this language. Add one in Windows Settings > Time & language > Speech.",
+        `Dibacakan dengan suara ${dipakai.name}, logatnya bisa terdengar asing.`,
+        `Reading with ${dipakai.name}; the accent may sound off.`,
       ),
     );
   }
