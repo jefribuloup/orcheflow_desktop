@@ -39,14 +39,18 @@ Status diperiksa dari kode di repo pada 2 Januari 2027. Ada di kode belum berart
 
 Tahap A (port tetap, API key, salin pengaturan):
 
-- [x] File 1: `runtime.rs`, `Cargo.toml`
-- [x] File 2: `lib.rs`
+- [x] `runtime.rs`, `Cargo.toml`, `lib.rs`
 - [x] GPU: paket Vulkan di `unduh-binaries.ps1` dan saran GPU di `app.js`
-- [ ] **Berikutnya, file 3:** `src/index.html` (tombol "Salin pengaturan sambungan" dan info batasan perangkat)
-- [ ] File 4: `src/lib/app.js` (status sesuai spek, peringatan konteks di bawah 32.768)
+- [x] `index.html` dan `app.js`: tombol "Salin pengaturan sambungan", info spek, peringatan konteks
 
-Tahap B: tes satu agent dulu (OpenCode atau Cline).
-Tahap C: tab **Apps** dengan tombol **Jalankan**.
+Tahap B:
+
+- [ ] **Berikutnya:** tes OpenCode atau Cline dengan model asli di Windows
+
+Tahap C (tab **Apps**, OpenCode):
+
+- [x] `agen.rs`, `lib.rs`, `index.html`, `input.css`, `app.js`, `i18n.js`
+- [ ] Uji tombol **Jalankan** di Windows
 
 Syarat: server hanya di `127.0.0.1` dengan API key; model mendukung tool calling; konteks minimal 32.768
 untuk agent coding; izin pengguna sebelum memasang agent atau mengubah konfigurasinya; buat cadangan dan
@@ -55,7 +59,13 @@ nama agent berupa teks tanpa logo kecuali ada izin.
 
 ### Belum dikerjakan
 
-- Lepas batas token jawaban cloud (`cloud.rs` masih `max_tokens: 1024`) dan sambung otomatis jika terpotong.
+- Lengkapi `src-tauri/icons/` dan `src/assets/logo.png` di repo; commit `Cargo.lock` dan `package-lock.json`.
+- Cek sisa disk pada drive folder model, bukan `LOCALAPPDATA` (`hardware.rs`).
+- Perbaiki pesan hasil pencarian dan minta konfirmasi untuk model yang tidak muat (`app.js`).
+- Verifikasi SHA256 unduhan (`models.rs`).
+- Matikan `llama-server` jika aplikasi crash; simpan log-nya.
+- Tombol Berhenti sebelum token pertama, dan timeout request cloud.
+- Beri tahu jika jawaban cloud masih terpotong setelah 3 kali sambung otomatis.
 - Uji model cloud saat dipilih, lalu sembunyikan yang tidak berfungsi.
 - Suara ke teks dengan whisper.cpp.
 - Video (cuplikan gambar dengan FFmpeg ditambah transkrip suara).
@@ -160,7 +170,7 @@ orcheflow_desktop/
 │       └── input.css       # gaya (Tailwind)
 ├── src-tauri/
 │   ├── src/                # main, lib, hardware, recommend, models,
-│   │                       # jelajah, runtime, cloud, riwayat
+│   │                       # jelajah, runtime, agen, cloud, riwayat
 │   ├── binaries/           # llama-server (diunduh, tidak di-commit)
 │   ├── capabilities/
 │   ├── icons/
