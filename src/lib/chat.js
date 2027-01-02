@@ -145,6 +145,58 @@ function gulirKeBawah() {
   daftar.scrollTop = daftar.scrollHeight;
 }
 
+// ---- Efek ketik halus ----
+// Potongan dari model datang tidak rata, jadi ditampung lalu ditampilkan dengan laju stabil.
+const JEDA_KETIK_MS = 33;
+
+// Gulir otomatis hanya jika pengguna memang sedang di bagian bawah.
+function diBawah() {
+  const d = $("daftar-chat");
+  return d.scrollHeight - d.scrollTop - d.clientHeight < 80;
+}
+
+function gambarJawaban(j) {
+  const ikut = diBawah();
+  formatTeks(j.el, j.teks.slice(0, j.tampil));
+  if (j.tampil < j.teks.length || !j.selesai) {
+    // Kursor diletakkan di ujung paragraf atau butir terakhir.
+    let ujung = j.el;
+    while (ujung.lastElementChild && /^(P|UL|OL|LI|H3|H4|BLOCKQUOTE)$/.test(ujung.lastElementChild.tagName)) {
+      ujung = ujung.lastElementChild;
+    }
+    ujung.append(elemen("span", "", "ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-current align-middle"));
+  }
+  if (ikut) gulirKeBawah();
+}
+
+function ketik(j) {
+  if (j.jadwal) return;
+  j.jadwal = setTimeout(() => {
+    j.jadwal = 0;
+    const sisa = j.teks.length - j.tampil;
+    const langsung = j.berhenti || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Makin banyak antrean, makin cepat, agar tidak tertinggal jauh dari model.
+    j.tampil += langsung ? sisa : Math.min(sisa, Math.max(2, Math.ceil(sisa * 0.12)));
+    // Jangan memotong emoji di tengah.
+    if (/[\uD800-\uDBFF]/.test(j.teks[j.tampil - 1] ?? "")) j.tampil++;
+    gambarJawaban(j);
+    if (j.tampil < j.teks.length) ketik(j);
+    else j.tuntas?.();
+  }, JEDA_KETIK_MS);
+}
+
+// Tunggu semua teks tampil, lalu hilangkan kursor.
+async function selesaikanKetik(j) {
+  j.selesai = true;
+  if (j.tampil < j.teks.length) {
+    await new Promise((ok) => {
+      j.tuntas = ok;
+      ketik(j);
+    });
+  }
+  gambarJawaban(j);
+}
+
 // ---- Tombol aksi di bubble: salin, dengarkan, suka, tidak suka, ulangi ----
 const aksiBubble = new WeakMap(); // elemen li -> pesan di riwayat
 let dibacakan = null; // tombol suara yang sedang aktif
@@ -369,7 +421,8 @@ async function kirim() {
   riwayat.push(pesanBaru);
   aturLampiran(null);
   const elTanya = tampilkanPesan("user", kirimLampiran ? `${teks}\n[${kirimLampiran.nama}]` : teks);
-  jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "" };
+  jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "", tampil: 0 };
+  gulirKeBawah();
   setSibuk(true);
   status(() => t("chat.memproses"));
 
@@ -385,11 +438,12 @@ async function kirim() {
   }
 
   if (jawaban.teks) {
+    await selesaikanKetik(jawaban);
     const balasan = { role: "assistant", content: jawaban.teks, model: namaModel };
     riwayat.push(balasan);
     pasangAksi(elTanya, pesanBaru);
     pasangAksi(jawaban.el, balasan);
-    gulirKeBawah();
+    if (diBawah()) gulirKeBawah();
     status(() => dariRust(galat));
     await simpanRiwayat();
   } else {
@@ -783,9 +837,8 @@ async function mulai() {
   await listen("potongan-chat", ({ payload }) => {
     if (!jawaban) return;
     jawaban.teks += payload;
-    formatTeks(jawaban.el, jawaban.teks);
+    ketik(jawaban);
     status(() => t("chat.menjawab"));
-    gulirKeBawah();
   });
 
   $("form-chat").addEventListener("submit", (e) => {
@@ -803,6 +856,7 @@ async function mulai() {
 
   $("btn-stop").addEventListener("click", () => {
     status(() => t("chat.menghentikan"));
+    if (jawaban) jawaban.berhenti = true; // tampilkan sisa teks seketika
     invoke(window.modelCloud ? "hentikan_jawaban_cloud" : "hentikan_jawaban").catch((e) => status(() => dariRust(e)));
   });
 
