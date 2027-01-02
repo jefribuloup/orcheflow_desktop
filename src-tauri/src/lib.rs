@@ -10,10 +10,23 @@ mod runtime;
 
 use tauri::{Manager, RunEvent};
 
+// Jendela hanya boleh menampilkan halaman aplikasi sendiri, bukan situs lain atau halaman error browser.
+fn jaga_navigasi<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("jaga-navigasi")
+        .on_navigation(|_, url| {
+            // Mode pengembangan dibiarkan bebas karena alamat server dev bisa berbeda.
+            cfg!(debug_assertions)
+                || url.scheme() == "tauri"
+                || matches!(url.host_str(), Some("tauri.localhost" | "localhost" | "127.0.0.1"))
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(jaga_navigasi())
         .manage(runtime::Runtime::default())
         .invoke_handler(tauri::generate_handler![
             hardware::cek_hardware,
