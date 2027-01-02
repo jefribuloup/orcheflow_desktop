@@ -23,6 +23,7 @@
   <input type="radio" name="tab" id="tab-cloud" class="sr-only">
   <input type="radio" name="tab" id="tab-perangkat" class="sr-only">
   <input type="radio" name="tab" id="tab-setelan" class="sr-only">
+  <input type="radio" name="tab" id="tab-apps" class="sr-only">
 
   <div class="app">
     <aside class="sisi">
@@ -30,6 +31,7 @@
       <label for="tab-chat" class="menu" data-i18n="menu.obrolan">Obrolan</label>
       <label for="tab-model" class="menu" data-i18n="menu.model">Model</label>
       <label for="tab-cloud" class="menu" data-i18n="menu.cloud">Cloud</label>
+      <label for="tab-apps" class="menu">Apps</label>
       <label for="tab-perangkat" class="menu" data-i18n="menu.perangkat">Perangkat</label>
       <label for="tab-setelan" class="menu" data-i18n="menu.setelan">Pengaturan</label>
       <!-- Teks dan isi daftar diatur oleh lib/chat.js. -->
@@ -174,6 +176,21 @@
         <label class="sr-only" for="cloud-cari">Cari model</label>
         <input id="cloud-cari" autocomplete="off" spellcheck="false" type="search" class="isian mt-2" placeholder="Cari model…" data-i18n-placeholder="cloud.cari" hidden>
         <ul id="daftar-cloud"></ul>
+      </section>
+
+      <!-- Agent coding. Teks dua bahasa dan tombolnya diatur lib/app.js. -->
+      <section class="halaman v-apps" aria-labelledby="judul-apps">
+        <h2 id="judul-apps">Apps</h2>
+        <p id="catatan-apps" class="catatan mt-1">Jalankan agent coding dengan model di perangkat. Butuh model yang mendukung pemanggilan alat dan konteks minimal 32.768.</p>
+
+        <div class="mt-4 flex items-center justify-between gap-4 rounded-xl border border-garis px-4 py-3 dark:border-white/10">
+          <div class="min-w-0">
+            <p class="font-medium">OpenCode</p>
+            <p id="ket-opencode" class="text-sm opacity-70">Memeriksa…</p>
+          </div>
+          <button id="btn-jalankan-opencode" type="button" data-ikon="jalankan" class="tombol" disabled>Jalankan</button>
+        </div>
+        <p id="apps-status" role="status" class="catatan mt-2"></p>
       </section>
 
       <section class="halaman v-setelan" aria-labelledby="judul-setelan">
