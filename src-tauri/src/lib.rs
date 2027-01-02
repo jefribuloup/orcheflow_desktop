@@ -1,5 +1,6 @@
 // OrcheFlow Desktop: inisialisasi aplikasi Tauri.
 
+mod agen;
 mod cloud;
 mod hardware;
 mod jelajah;
@@ -29,6 +30,8 @@ pub fn run() {
         .plugin(jaga_navigasi())
         .manage(runtime::Runtime::default())
         .invoke_handler(tauri::generate_handler![
+            agen::cek_agen,
+            agen::jalankan_agen,
             hardware::cek_hardware,
             hardware::cek_pemakaian,
             recommend::rekomendasi_model,
