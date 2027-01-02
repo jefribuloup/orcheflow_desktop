@@ -29,6 +29,8 @@ pub fn run() {
             models::hapus_model,
             models::hentikan_unduhan,
             runtime::jalankan_model,
+            runtime::info_sambungan,
+            runtime::daftar_gpu_llama,
             runtime::hentikan_model,
             runtime::uji_kecepatan,
             runtime::kirim_pesan,
