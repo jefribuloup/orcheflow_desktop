@@ -1,6 +1,6 @@
 // Unduh, impor, daftar, dan hapus model GGUF.
 // Dependensi: reqwest 0.12 (fitur "stream"), futures-util 0.3,
-// tokio (fitur "fs", "io-util").
+// tokio (fitur "fs", "io-util"), sha2 0.10.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use serde::Serialize;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -213,6 +215,49 @@ pub fn path_mmproj(app: &AppHandle, nama_file: &str) -> Result<PathBuf, String> 
     Ok(folder.join(nama_file))
 }
 
+// SHA256 resmi file, diambil dari daftar file repo di Hugging Face.
+async fn sha_resmi(url: &str) -> Result<String, String> {
+    let gagal = || "Checksum model tidak bisa diambil. Coba lagi.".to_string();
+    let (repo, file) = url
+        .strip_prefix("https://huggingface.co/")
+        .and_then(|sisa| sisa.split_once("/resolve/main/"))
+        .ok_or_else(gagal)?;
+    let daftar: Value = reqwest::Client::new()
+        .get(format!("https://huggingface.co/api/models/{repo}/tree/main"))
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|_| gagal())?
+        .json()
+        .await
+        .map_err(|_| gagal())?;
+    cari_sha(&daftar, file).ok_or_else(gagal)
+}
+
+fn cari_sha(daftar: &Value, file: &str) -> Option<String> {
+    daftar
+        .as_array()?
+        .iter()
+        .find(|f| f["path"] == file)?["lfs"]["oid"]
+        .as_str()
+        .map(str::to_ascii_lowercase)
+}
+
+// File model besar, jadi dibaca bertahap di thread terpisah.
+async fn hitung_sha(path: &Path) -> Result<String, String> {
+    let path = path.to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut file = std::fs::File::open(path)?;
+        let mut sha = Sha256::new();
+        std::io::copy(&mut file, &mut sha)?;
+        Ok::<_, std::io::Error>(sha.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
 async fn cek_gguf(path: &Path) -> Result<(), String> {
     let mut file = tokio::fs::File::open(path)
         .await
@@ -364,6 +409,8 @@ pub async fn hentikan_unduhan(app: AppHandle, nama_file: String, hapus: bool) ->
 }
 
 async fn unduh_ke(app: &AppHandle, model: &Model, nama_file: &str, tujuan: &Path) -> Result<(), String> {
+    // Diambil sebelum mengunduh, agar file .part tetap utuh jika ini gagal.
+    let sha = sha_resmi(&model.url).await?;
     let ada = tokio::fs::metadata(tujuan).await.map_or(0, |m| m.len());
     let mut kirim = reqwest::Client::new().get(&model.url);
     if ada > 0 {
@@ -431,6 +478,10 @@ async fn unduh_ke(app: &AppHandle, model: &Model, nama_file: &str, tujuan: &Path
     if let Err(pesan) = cek_gguf(tujuan).await {
         let _ = tokio::fs::remove_file(tujuan).await;
         return Err(pesan);
+    }
+    if hitung_sha(tujuan).await? != sha {
+        let _ = tokio::fs::remove_file(tujuan).await;
+        return Err("File unduhan rusak (checksum tidak cocok). Unduh ulang.".into());
     }
     Ok(())
 }
