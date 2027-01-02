@@ -11,15 +11,59 @@ OrcheFlow Desktop: aplikasi AI chat desktop yang berjalan offline maupun online,
 - Obrolan offline lewat llama.cpp.
 - Obrolan online lewat OpenRouter, Google Gemini, atau NVIDIA dengan API key milik pengguna.
 - Riwayat obrolan di SQLite lokal, terenkripsi AES-256-GCM (kunci di Windows Credential Manager).
+- Pencarian model Hugging Face yang disaring sesuai RAM, dengan saran nama merek (tanpa logo resmi).
+- Lokasi folder model dan panjang konteks model offline bisa diatur di tab Pengaturan.
 - Tema terang/gelap/sistem dan dua bahasa (Indonesia/English).
 
 Perlu diuji: tombol jeda, lanjutkan, dan batalkan unduhan.
 
 ## Lanjutan pengembangan (mulai dari sini)
 
+### Sedang dikerjakan: sambungan ke agent (seperti menu Apps di Ollama)
+
+Tahap A (port tetap, API key, salin pengaturan):
+
+- [ ] File 1: `src-tauri/src/runtime.rs`, `Cargo.toml` (port `11535`, API key lokal, `--jinja`, `info_sambungan`, `daftar_gpu_llama`)
+- [ ] File 2: `src-tauri/src/lib.rs` (daftarkan perintah)
+- [ ] GPU: `scripts/unduh-binaries.ps1` (paket Vulkan) dan `src/lib/app.js` (notifikasi jika masih CPU)
+- [ ] **Berikutnya, file 3:** `src/index.html` (tombol "Salin pengaturan sambungan" dan info batasan perangkat)
+- [ ] File 4: `src/lib/app.js` (status sesuai spek, peringatan konteks di bawah 32.768)
+
+File 1, 2, dan GPU sudah dibuat, tetapi **belum ada di repo** saat catatan ini ditulis (2 Januari 2027).
+Jika sudah dipasang (`info_sambungan` ada di `lib.rs`), centang. Jika belum, minta asisten membuatnya ulang.
+Setelah memasangnya, jalankan ulang `scripts/unduh-binaries.ps1`.
+
+Tahap B: tes satu agent dulu (OpenCode atau Cline).
+
+Tahap C: tab **Apps** dengan tombol **Jalankan**.
+
+Syarat:
+
+- Port tetap, server hanya di `127.0.0.1`, dengan API key lokal.
+- Model mendukung tool calling.
+- Konteks minimal 32.768 untuk agent coding.
+- Agent sudah terpasang, atau dipasang dengan persetujuan pengguna.
+- Konfigurasi dibuat per agent dan dites satu per satu.
+- Minta izin sebelum mengubah file konfigurasi, buat cadangan, dan sediakan tombol kembalikan.
+- Tampilkan batasan perangkat (perkiraan: RAM minimal 16 GB, lebih baik dengan GPU).
+- Nama agent ditulis sebagai teks, tanpa logo kecuali sudah ada izin.
+
+### Diminta, belum ada di repo
+
+- Lepas batas token jawaban cloud (`cloud.rs` masih `max_tokens: 1024`) dan sambung otomatis jika terpotong.
+- Uji model cloud saat dipilih, lalu sembunyikan yang tidak berfungsi.
+
+### Belum diuji
+
+- Paket Vulkan di Windows dengan GPU asli.
+- `--jinja` dan API key dengan `llama-server` asli.
+- Dialog "Pilih folder" lokasi model.
+
+### Setelahnya
+
 Urutan fitur: **1. Gambar, 2. Suara, 3. Video.** Selesaikan dan uji satu tahap sebelum lanjut.
 
-### Tahap 1: Gambar (berikutnya)
+### Tahap 1: Gambar
 
 - Perangkat dianalisa saat pertama dibuka, hasilnya tampil di tab Perangkat.
 - Perangkat mampu: `mmproj` ikut terunduh, model dijalankan dengan `--mmproj`, dan ada tombol lampirkan gambar.
@@ -63,6 +107,8 @@ Setelah diuji lancar, kunci versi ini di `scripts/unduh-binaries.ps1` (saat ini 
 - Sebutkan lokasi simpan, penjelasan singkat.
 - Jangan ubah dua baris `source(none)` / `@source` di awal `src/lib/input.css`.
 - Teks baru di antarmuka harus dua bahasa.
+- Periksa kode terbaru di repo sebelum mengubah, karena file yang sudah dikirim belum tentu sudah di-commit.
+- Jelaskan dengan jujur apa yang sudah dan belum diuji.
 
 ### Ditunda
 
