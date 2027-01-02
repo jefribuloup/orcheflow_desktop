@@ -235,6 +235,15 @@
           <span data-i18n="gpu.pakai">Gunakan GPU saat menjalankan model</span>
         </label>
         <p id="ket-gpu" class="mt-2 text-sm opacity-70"></p>
+
+        <!-- Sambungan ke aplikasi agent. Teks dua bahasa dan tombolnya diatur lib/app.js. -->
+        <h3 id="judul-sambungan">Sambungkan ke agent</h3>
+        <p id="batas-sambungan" class="catatan">Untuk agent coding: model yang mendukung pemanggilan alat, konteks minimal 32.768, perkiraan RAM minimal 16 GB, lebih baik dengan GPU.</p>
+        <p id="catatan-kunci" class="catatan mt-2">Pengaturan yang disalin berisi API key lokal. Jangan dibagikan.</p>
+        <div class="mt-2">
+          <button id="btn-salin-sambungan" type="button" data-ikon="salin" class="tombol" disabled>Salin pengaturan sambungan</button>
+        </div>
+        <p id="sambungan-status" role="status" class="catatan mt-2"></p>
       </section>
     </main>
   </div>
