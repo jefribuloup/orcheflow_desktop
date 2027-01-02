@@ -2,13 +2,16 @@
 // Binary dan DLL-nya diletakkan di src-tauri/binaries/ dan dibundel sebagai resource.
 // Dependensi: reqwest 0.12 (fitur "json"), serde_json, tokio (fitur "time").
 
+use std::fs;
 use std::net::TcpListener;
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -22,12 +25,20 @@ const KONTEKS_BAWAAN: u32 = 4096;
 const KONTEKS_MIN: u32 = 1024;
 const KONTEKS_MAKS: u32 = 131_072;
 
+// Port tetap agar pengaturan di aplikasi lain tidak perlu diubah-ubah.
+const PORT: u16 = 11535;
+// Nama model yang dipakai aplikasi lain saat menyambung.
+const ALIAS: &str = "orcheflow";
+
 #[derive(Default)]
 pub struct Runtime(Mutex<Option<Server>>);
 
 struct Server {
     proses: Child,
     url: String,
+    kunci: String,
+    model: String,
+    konteks: u32,
 }
 
 // Proses server ikut dimatikan saat datanya dibuang.
@@ -45,11 +56,12 @@ impl Runtime {
         }
     }
 
-    fn url(&self) -> Result<String, String> {
+    // Alamat dan API key server yang sedang berjalan.
+    fn akses(&self) -> Result<(String, String), String> {
         let server = self.0.lock().map_err(|e| e.to_string())?;
         server
             .as_ref()
-            .map(|s| s.url.clone())
+            .map(|s| (s.url.clone(), s.kunci.clone()))
             .ok_or_else(|| "Belum ada model yang berjalan".into())
     }
 
@@ -69,11 +81,27 @@ impl Runtime {
     }
 }
 
-fn port_kosong() -> Result<u16, String> {
-    TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .map(|a| a.port())
-        .map_err(|e| e.to_string())
+// API key dibuat sekali, lalu dipakai terus.
+fn kunci_api(app: &AppHandle) -> Result<String, String> {
+    let folder = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let jalur = folder.join("kunci-api.txt");
+    if let Ok(isi) = fs::read_to_string(&jalur) {
+        if !isi.trim().is_empty() {
+            return Ok(isi.trim().to_string());
+        }
+    }
+    let mut acak = [0u8; 24];
+    getrandom::getrandom(&mut acak).map_err(|e| e.to_string())?;
+    let kunci: String = acak.iter().map(|b| format!("{b:02x}")).collect();
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    fs::write(&jalur, &kunci).map_err(|e| e.to_string())?;
+    Ok(kunci)
+}
+
+fn program_llama(app: &AppHandle) -> Result<PathBuf, String> {
+    let nama = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
+    let folder = app.path().resource_dir().map_err(|e| e.to_string())?;
+    Ok(folder.join("binaries").join(nama))
 }
 
 #[tauri::command]
@@ -89,33 +117,32 @@ pub async fn jalankan_model(
         return Err("File model tidak ditemukan".into());
     }
 
-    let program = app
-        .path()
-        .resource_dir()
-        .map_err(|e| e.to_string())?
-        .join("binaries")
-        .join(if cfg!(windows) {
-            "llama-server.exe"
-        } else {
-            "llama-server"
-        });
+    let program = program_llama(&app)?;
 
     // mmproj (jika ada) membuat model bisa menerima gambar atau suara.
     let mmproj = path_mmproj(&app, &nama_file)?;
 
     runtime.matikan();
 
-    let port = port_kosong()?;
-    let url = format!("http://127.0.0.1:{port}");
+    // Pastikan port tidak sedang dipakai program lain.
+    TcpListener::bind(("127.0.0.1", PORT))
+        .map_err(|_| format!("Port {PORT} sedang dipakai program lain. Tutup program itu lalu coba lagi."))?;
+    let url = format!("http://127.0.0.1:{PORT}");
+    let kunci = kunci_api(&app)?;
+    let konteks = konteks.unwrap_or(KONTEKS_BAWAAN).clamp(KONTEKS_MIN, KONTEKS_MAKS);
 
     let mut perintah = Command::new(program);
     perintah
         .arg("-m")
         .arg(model)
-        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        .args(["--host", "127.0.0.1", "--port", &PORT.to_string()])
         // -np 1: seluruh konteks dipakai satu percakapan.
-        .args(["-c", &konteks.unwrap_or(KONTEKS_BAWAAN).clamp(KONTEKS_MIN, KONTEKS_MAKS).to_string()])
+        .args(["-c", &konteks.to_string()])
         .args(["-np", "1"])
+        // --jinja diperlukan untuk tool calling.
+        .args(["--jinja", "--alias", ALIAS])
+        // Lewat environment agar key tidak terlihat di daftar proses.
+        .env("LLAMA_API_KEY", &kunci)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
@@ -148,6 +175,9 @@ pub async fn jalankan_model(
     *runtime.0.lock().map_err(|e| e.to_string())? = Some(Server {
         proses,
         url: url.clone(),
+        kunci,
+        model: nama_file,
+        konteks,
     });
 
     // Tunggu model selesai dimuat, maksimal 3 menit.
@@ -182,12 +212,87 @@ pub async fn hentikan_model(runtime: State<'_, Runtime>) -> Result<(), String> {
     Ok(())
 }
 
+/// GPU yang benar-benar bisa dipakai llama-server. Kosong = hanya CPU.
+#[tauri::command]
+pub async fn daftar_gpu_llama(app: AppHandle) -> Result<Vec<String>, String> {
+    let program = program_llama(&app)?;
+    let tugas = tauri::async_runtime::spawn_blocking(move || {
+        let mut perintah = Command::new(program);
+        perintah.arg("--list-devices").stdin(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            perintah.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        perintah.output()
+    });
+    let keluaran = tokio::time::timeout(Duration::from_secs(20), tugas)
+        .await
+        .map_err(|_| "Deteksi GPU terlalu lama")?
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    if !keluaran.status.success() {
+        return Err("Deteksi GPU gagal".into());
+    }
+
+    // Baris perangkat ada di bawah "Available devices:".
+    let teks = String::from_utf8_lossy(&keluaran.stdout);
+    Ok(teks
+        .lines()
+        .skip_while(|b| !b.starts_with("Available devices"))
+        .skip(1)
+        .filter_map(|b| b.trim().split_once(": ").map(|(_, nama)| nama.to_string()))
+        .collect())
+}
+
+#[derive(Serialize)]
+pub struct Sambungan {
+    url: String,
+    kunci: String,
+    alias: &'static str,
+    model: String,
+    konteks: u32,
+    /// None = server tidak memberi tahu apakah model mendukung tool calling.
+    alat: Option<bool>,
+}
+
+/// Data untuk menyambungkan aplikasi lain. None jika belum ada model berjalan.
+#[tauri::command]
+pub async fn info_sambungan(runtime: State<'_, Runtime>) -> Result<Option<Sambungan>, String> {
+    let info = {
+        let mut server = runtime.0.lock().map_err(|e| e.to_string())?;
+        let Some(s) = server.as_mut() else {
+            return Ok(None);
+        };
+        if !matches!(s.proses.try_wait(), Ok(None)) {
+            return Ok(None);
+        }
+        (s.url.clone(), s.kunci.clone(), s.model.clone(), s.konteks)
+    };
+    let (url, kunci, model, konteks) = info;
+
+    let props: Option<Value> = match reqwest::Client::new()
+        .get(format!("{url}/props"))
+        .bearer_auth(&kunci)
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+    {
+        Ok(r) => r.json().await.ok(),
+        Err(_) => None,
+    };
+    let alat = props.and_then(|p| p["chat_template_caps"]["supports_tool_calls"].as_bool());
+
+    Ok(Some(Sambungan { url, kunci, alias: ALIAS, model, konteks, alat }))
+}
+
 /// Mengembalikan kecepatan dalam token per detik.
 #[tauri::command]
 pub async fn uji_kecepatan(runtime: State<'_, Runtime>) -> Result<f64, String> {
-    let url = runtime.url()?;
+    let (url, kunci) = runtime.akses()?;
     let hasil: Value = reqwest::Client::new()
         .post(format!("{url}/completion"))
+        .bearer_auth(&kunci)
         .timeout(Duration::from_secs(120))
         .json(&json!({ "prompt": "Jelaskan apa itu komputer.", "n_predict": 48 }))
         .send()
@@ -211,11 +316,12 @@ pub async fn kirim_pesan(
     runtime: State<'_, Runtime>,
     pesan: Vec<Value>,
 ) -> Result<(), String> {
-    let url = runtime.url()?;
+    let (url, kunci) = runtime.akses()?;
     BATALKAN.store(false, Ordering::SeqCst);
 
     let respons = reqwest::Client::new()
         .post(format!("{url}/v1/chat/completions"))
+        .bearer_auth(&kunci)
         .json(&json!({
             "messages": pesan,
             "stream": true,
