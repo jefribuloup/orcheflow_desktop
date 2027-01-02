@@ -282,3 +282,33 @@ label.menu[for="tab-setelan"] { --ikon-menu: url("data:image/svg+xml,%3Csvg%20xm
   .pemuat-teks { animation: none; background: none; color: var(--aksen); }
   label.menu { animation: none !important; background-image: none !important; }
 }
+
+/* ---- Tampilan jawaban (lib/markdown.js) ---- */
+#daftar-chat > li:nth-child(even) { max-width: min(92%, 820px); }
+#daftar-chat > li:nth-child(even) > :nth-child(2) { padding: 16px 20px; }
+.md { white-space: normal; font-size: 14.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.md > * + * { margin-top: 12px; }
+.md h3, .md h4 { font-weight: 700; line-height: 1.4; }
+.md h3 { font-size: 18px; padding-bottom: 6px; border-bottom: 1px solid var(--garis); }
+.md h4 { font-size: 15.5px; border-left: 3px solid var(--aksen); padding-left: 10px; }
+.md > h3:not(:first-child), .md > h4:not(:first-child) { margin-top: 22px; }
+.md strong { font-weight: 700; }
+.md ul, .md ol { padding-left: 22px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin-top: 6px; padding-left: 4px; }
+.md li::marker { color: var(--aksen); font-weight: 700; }
+.md li > ul, .md li > ol { margin-top: 4px; }
+.md hr { border: 0; border-top: 1px solid var(--garis); margin-block: 18px; }
+.md blockquote { padding: 8px 14px; border-left: 3px solid var(--aksen); border-radius: 0 10px 10px 0; background: var(--latar); color: var(--redup); }
+.md :not(pre) > code { padding: 2px 6px; border-radius: 6px; background: var(--latar); border: 1px solid var(--garis); font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+.md-kode { overflow: hidden; border-radius: 12px; border: 1px solid var(--garis); background: #0e0e11; color: #f2f2f3; }
+.md-kode-kepala { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: rgb(255 255 255 / 0.06); font-size: 12px; color: #b4b4bb; }
+.md-salin { cursor: pointer; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+.md-salin:hover, .md-salin:focus-visible { background: rgb(255 255 255 / 0.12); color: #fff; }
+.md-kode pre { overflow-x: auto; padding: 12px 14px; white-space: pre; overflow-wrap: normal; font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.6; }
+.md-tabel { overflow-x: auto; border: 1px solid var(--garis); border-radius: 12px; }
+.md-tabel table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.md-tabel th, .md-tabel td { padding: 8px 12px; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.md-tabel th { background: var(--latar); font-weight: 700; }
+.md-tabel tbody tr { border-top: 1px solid var(--garis); }
