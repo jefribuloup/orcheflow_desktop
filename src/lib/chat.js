@@ -145,6 +145,21 @@ function gulirKeBawah() {
   daftar.scrollTop = daftar.scrollHeight;
 }
 
+// ---- Buang teks "berpikir" ----
+// Sebagian model cloud (mis. Gemma) mengirim proses berpikirnya di awal jawaban.
+// Hanya blok di awal yang dibuang, agar jawaban yang membahas tag ini tidak ikut terpotong.
+const TAG_PIKIR = ["<thought>", "<think>", "<thinking>"];
+
+function tanpaPikiran(mentah) {
+  const teks = mentah.trimStart();
+  const buka = TAG_PIKIR.find((tag) => teks.startsWith(tag));
+  // Tag pembuka bisa datang terpotong saat dialirkan.
+  if (!buka) return TAG_PIKIR.some((tag) => tag.startsWith(teks)) ? "" : mentah;
+  const tutup = buka.replace("<", "</");
+  const akhir = teks.indexOf(tutup);
+  return akhir < 0 ? "" : teks.slice(akhir + tutup.length).trimStart();
+}
+
 // ---- Efek ketik halus ----
 // Potongan dari model datang tidak rata, jadi ditampung lalu ditampilkan dengan laju stabil.
 const JEDA_KETIK_MS = 33;
@@ -303,6 +318,7 @@ async function jalankanAksi(nama, el, li, pesan) {
 function tampilkanSemua() {
   $("daftar-chat").replaceChildren();
   for (const p of riwayat) {
+    if (p.role === "assistant") p.content = tanpaPikiran(p.content) || p.content;
     const isi = tampilkanPesan(p.role, p.content, p.model);
     if (p.role === "assistant") formatTeks(isi, p.content);
     pasangAksi(isi, p);
@@ -836,7 +852,12 @@ function ingatkanCloud() {
 async function mulai() {
   await listen("potongan-chat", ({ payload }) => {
     if (!jawaban) return;
-    jawaban.teks += payload;
+    jawaban.mentah = (jawaban.mentah ?? "") + payload;
+    jawaban.teks = tanpaPikiran(jawaban.mentah);
+    if (!jawaban.teks) {
+      status(() => tulis("Sedang berpikir…", "Thinking…"));
+      return;
+    }
     ketik(jawaban);
     status(() => t("chat.menjawab"));
   });
