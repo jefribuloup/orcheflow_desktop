@@ -247,3 +247,33 @@ label.menu[for="tab-setelan"] { --ikon-menu: url("data:image/svg+xml,%3Csvg%20xm
 [data-ikon="ulang"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2012a8%208%200%201%201-2.3-5.6M20%204v5h-5%22/%3E%3C/svg%3E"); }
 .pesan-aksi [data-ikon="terpasang"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012l5%205%209-10%22/%3E%3C/svg%3E"); }
 .pesan-aksi [data-ikon="hentikan"] { --ikon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22/%3E%3C/svg%3E"); }
+
+/* ---- Preloader: teks terisi dari putih ke merah ---- */
+.pemuat { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #121214; transition: opacity 0.35s, visibility 0.35s; }
+.pemuat.selesai { opacity: 0; visibility: hidden; }
+.pemuat-teks {
+  font-size: 26px; font-weight: 700; color: transparent;
+  background: linear-gradient(90deg, var(--aksen) 50%, #ffffff 50%) 100% 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: isi-teks 1.6s ease-in-out infinite;
+}
+@keyframes isi-teks { to { background-position: 0 0; } }
+
+/* ---- Shimmer pada menu yang dituju ---- */
+#tab-chat:checked ~ .app label[for="tab-chat"],
+#tab-model:checked ~ .app label[for="tab-model"],
+#tab-cloud:checked ~ .app label[for="tab-cloud"],
+#tab-perangkat:checked ~ .app label[for="tab-perangkat"],
+#tab-setelan:checked ~ .app label[for="tab-setelan"] {
+  background-image: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--aksen) 35%, transparent) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: -50% 0;
+  background-repeat: no-repeat;
+  animation: kilau 0.9s ease-out;
+}
+@keyframes kilau { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pemuat-teks { animation: none; background: none; color: var(--aksen); }
+  label.menu { animation: none !important; background-image: none !important; }
+}
