@@ -6,100 +6,84 @@ OrcheFlow Desktop: aplikasi AI chat desktop yang berjalan offline maupun online,
 
 ## Fitur saat ini
 
-- Cek spesifikasi perangkat dan rekomendasi model.
-- Cari, unduh (maksimal 3 sekaligus), impor, dan hapus model GGUF.
-- Obrolan offline lewat llama.cpp.
-- Obrolan online lewat OpenRouter, Google Gemini, atau NVIDIA dengan API key milik pengguna.
-- Riwayat obrolan di SQLite lokal, terenkripsi AES-256-GCM (kunci di Windows Credential Manager).
-- Pencarian model Hugging Face yang disaring sesuai RAM, dengan saran nama merek (tanpa logo resmi).
-- Lokasi folder model dan panjang konteks model offline bisa diatur di tab Pengaturan.
-- Tema terang/gelap/sistem dan dua bahasa (Indonesia/English).
+Perangkat dan model:
 
-Perlu diuji: tombol jeda, lanjutkan, dan batalkan unduhan.
+- Cek CPU, RAM, GPU, dan disk, lalu rekomendasi model sesuai perangkat.
+- Katalog bawaan dan pencarian model Hugging Face, dengan saran nama merek (tanpa logo resmi).
+- Unduh maksimal 3 sekaligus dengan tabel progres, jeda, lanjutkan, dan batalkan.
+- Impor dan hapus model GGUF, serta lokasi folder model bisa diubah.
+- Menjalankan model lewat llama.cpp (paket Vulkan), dengan pilihan GPU dan panjang konteks.
+- Server lokal di `127.0.0.1:11535` dengan API key lokal dan `--jinja` (persiapan sambungan agent).
+
+Obrolan:
+
+- Offline di perangkat, atau online lewat OpenRouter, Google Gemini, dan NVIDIA.
+- API key milik pengguna (Bring Your Own Key), disimpan hanya di memori.
+- Jawaban berformat rapi (judul, daftar, tabel, blok kode) dengan efek ketik halus.
+- Lampiran gambar atau audio untuk model yang mendukung (`mmproj`).
+- Tombol salin, dengarkan, suka, tidak suka, dan ulangi pada tiap pesan.
+- Riwayat di SQLite lokal, terenkripsi AES-256-GCM (kunci di Windows Credential Manager).
+- Pilihan model terakhir diingat.
+
+Antarmuka:
+
+- Tema terang/gelap/sistem dan dua bahasa (Indonesia/English).
+- Preloader, ikon menu, dan shimmer pada menu aktif.
+- Muat ulang halaman (F5, Ctrl+R) dimatikan.
 
 ## Lanjutan pengembangan (mulai dari sini)
 
-### Sedang dikerjakan: sambungan ke agent (seperti menu Apps di Ollama)
+Status diperiksa dari kode di repo pada 2 Januari 2027. Ada di kode belum berarti sudah diuji.
+
+### Sambungan ke agent (seperti menu Apps di Ollama)
 
 Tahap A (port tetap, API key, salin pengaturan):
 
-- [ ] File 1: `src-tauri/src/runtime.rs`, `Cargo.toml` (port `11535`, API key lokal, `--jinja`, `info_sambungan`, `daftar_gpu_llama`)
-- [ ] File 2: `src-tauri/src/lib.rs` (daftarkan perintah)
-- [ ] GPU: `scripts/unduh-binaries.ps1` (paket Vulkan) dan `src/lib/app.js` (notifikasi jika masih CPU)
+- [x] File 1: `runtime.rs`, `Cargo.toml`
+- [x] File 2: `lib.rs`
+- [x] GPU: paket Vulkan di `unduh-binaries.ps1` dan saran GPU di `app.js`
 - [ ] **Berikutnya, file 3:** `src/index.html` (tombol "Salin pengaturan sambungan" dan info batasan perangkat)
 - [ ] File 4: `src/lib/app.js` (status sesuai spek, peringatan konteks di bawah 32.768)
 
-File 1, 2, dan GPU sudah dibuat, tetapi **belum ada di repo** saat catatan ini ditulis (2 Januari 2027).
-Jika sudah dipasang (`info_sambungan` ada di `lib.rs`), centang. Jika belum, minta asisten membuatnya ulang.
-Setelah memasangnya, jalankan ulang `scripts/unduh-binaries.ps1`.
-
 Tahap B: tes satu agent dulu (OpenCode atau Cline).
-
 Tahap C: tab **Apps** dengan tombol **Jalankan**.
 
-Syarat:
+Syarat: server hanya di `127.0.0.1` dengan API key; model mendukung tool calling; konteks minimal 32.768
+untuk agent coding; izin pengguna sebelum memasang agent atau mengubah konfigurasinya; buat cadangan dan
+tombol kembalikan; tampilkan batasan perangkat (perkiraan RAM minimal 16 GB, lebih baik dengan GPU);
+nama agent berupa teks tanpa logo kecuali ada izin.
 
-- Port tetap, server hanya di `127.0.0.1`, dengan API key lokal.
-- Model mendukung tool calling.
-- Konteks minimal 32.768 untuk agent coding.
-- Agent sudah terpasang, atau dipasang dengan persetujuan pengguna.
-- Konfigurasi dibuat per agent dan dites satu per satu.
-- Minta izin sebelum mengubah file konfigurasi, buat cadangan, dan sediakan tombol kembalikan.
-- Tampilkan batasan perangkat (perkiraan: RAM minimal 16 GB, lebih baik dengan GPU).
-- Nama agent ditulis sebagai teks, tanpa logo kecuali sudah ada izin.
-
-### Diminta, belum ada di repo
+### Belum dikerjakan
 
 - Lepas batas token jawaban cloud (`cloud.rs` masih `max_tokens: 1024`) dan sambung otomatis jika terpotong.
 - Uji model cloud saat dipilih, lalu sembunyikan yang tidak berfungsi.
+- Suara ke teks dengan whisper.cpp.
+- Video (cuplikan gambar dengan FFmpeg ditambah transkrip suara).
+- Pencarian isi dokumen lokal (ditunda).
 
-### Belum diuji
+### Gambar (sebagian sudah ada)
 
-- Paket Vulkan di Windows dengan GPU asli.
-- `--jinja` dan API key dengan `llama-server` asli.
-- Dialog "Pilih folder" lokasi model.
+Sudah ada: `mmproj` diunduh bersama model hasil pencarian, dijalankan dengan `--mmproj`, dan bisa dilampirkan di obrolan.
 
-### Setelahnya
+Perlu dilengkapi atau dipastikan:
 
-Urutan fitur: **1. Gambar, 2. Suara, 3. Video.** Selesaikan dan uji satu tahap sebelum lanjut.
+- Model katalog (`catalog/models.json`) belum menyertakan `mmproj`.
+- Analisis di tab Perangkat: mampu atau tidak membaca gambar, beserta alasannya.
+- Uji nyata di perangkat RAM 8 GB.
 
-### Tahap 1: Gambar
+### Perlu diuji
 
-- Perangkat dianalisa saat pertama dibuka, hasilnya tampil di tab Perangkat.
-- Perangkat mampu: `mmproj` ikut terunduh, model dijalankan dengan `--mmproj`, dan ada tombol lampirkan gambar.
-- Perangkat low spec: model tetap bisa untuk teks, disertai alasan mengapa gambar tidak memungkinkan.
-- Model teks saja tetap tidak bisa membaca gambar.
-
-Urutan file:
-
-1. `src-tauri/src/recommend.rs` (menilai kemampuan perangkat)
-2. `src-tauri/src/jelajah.rs` dan `catalog/models.json` (mencari `mmproj`)
-3. `src-tauri/src/models.rs` (unduh dan hapus bersama modelnya)
-4. `src-tauri/src/runtime.rs` (jalankan dengan `--mmproj`)
-5. `src/index.html`, `src/lib/app.js` (hasil analisa)
-6. `src/lib/chat.js` dan pengirim pesan di Rust (lampirkan gambar)
-7. `src-tauri/src/riwayat.rs`, `src/lib/i18n.js`
-
-### Tahap 2: Suara
-
-whisper.cpp mengubah suara menjadi teks, lalu teks diberikan ke model.
-
-### Tahap 3: Video
-
-FFmpeg mengambil cuplikan gambar, ditambah transkrip suara. Gerakan detail bisa terlewat.
-
-### Perkiraan spesifikasi (belum diuji)
-
-| Fitur  | Perkiraan                          |
-| ------ | ---------------------------------- |
-| Suara  | RAM 8 GB, whisper model kecil      |
-| Gambar | RAM 8 GB, agak lambat tanpa GPU    |
-| Video  | RAM 16 GB, disarankan dengan GPU   |
+- Jeda, lanjutkan, dan batalkan unduhan.
+- Vulkan di PC dengan GPU.
+- API key lokal dan `--jinja` dengan `llama-server` asli.
+- Lampiran gambar dan audio.
+- Pindah lokasi folder model.
+- Installer (`npm run tauri build`) di PC lain, termasuk saat offline.
 
 ### Versi llama.cpp
 
-Terpasang di PC pengembang: `1.2.0-dev (build 13852, commit 9bee00577)`, Windows x86_64.
-Setelah diuji lancar, kunci versi ini di `scripts/unduh-binaries.ps1` (saat ini masih mengunduh yang terbaru).
+Pernah terpasang di PC pengembang: `1.2.0-dev (build 13852)`. Skrip unduh masih mengambil rilis terbaru;
+kunci versinya setelah lolos uji.
 
 ### Cara kerja dengan asisten AI
 
@@ -107,12 +91,8 @@ Setelah diuji lancar, kunci versi ini di `scripts/unduh-binaries.ps1` (saat ini 
 - Sebutkan lokasi simpan, penjelasan singkat.
 - Jangan ubah dua baris `source(none)` / `@source` di awal `src/lib/input.css`.
 - Teks baru di antarmuka harus dua bahasa.
-- Periksa kode terbaru di repo sebelum mengubah, karena file yang sudah dikirim belum tentu sudah di-commit.
+- Periksa kode terbaru di repo sebelum mengubah.
 - Jelaskan dengan jujur apa yang sudah dan belum diuji.
-
-### Ditunda
-
-Pencarian isi dokumen lokal.
 
 ## Rencana jangka panjang
 
@@ -160,35 +140,37 @@ Periksa ulang lisensi di halaman resmi setiap model sebelum rilis.
 - **Tauri 2** (Rust) untuk aplikasi desktop
 - **HTML, Tailwind CSS, JavaScript** untuk antarmuka
 - **llama.cpp** untuk menjalankan model bahasa (format GGUF)
-- **whisper.cpp** untuk transkripsi suara
+- **SQLite** untuk riwayat obrolan
+- **whisper.cpp** untuk transkripsi suara (rencana)
 
-## Struktur folder (rancangan awal)
+## Struktur folder
 
 ```
-orcheflow-desktop/
-├── src/                     # antarmuka
-│   ├── components/
-│   ├── pages/
-│   ├── lib/                 # i18n, tema, panggilan ke Rust
-│   └── assets/fonts/        # font lokal
-├── src-tauri/               # sisi Rust
-│   ├── src/
-│   │   ├── main.rs
-│   │   ├── lib.rs
-│   │   ├── hardware.rs      # cek spesifikasi
-│   │   ├── recommend.rs     # aturan rekomendasi model
-│   │   ├── models.rs        # unduh, impor, hapus model
-│   │   └── runtime.rs       # menjalankan model
-│   ├── binaries/            # llama-server, whisper
-│   ├── capabilities/        # izin Tauri
+orcheflow_desktop/
+├── src/
+│   ├── index.html
+│   └── lib/
+│       ├── app.js          # perangkat, model, unduhan
+│       ├── chat.js         # obrolan dan riwayat
+│       ├── cloud.js        # model cloud
+│       ├── markdown.js     # tampilan jawaban
+│       ├── merek.js        # saran merek model
+│       ├── pemuat.js       # preloader
+│       ├── i18n.js         # bahasa dan tema
+│       └── input.css       # gaya (Tailwind)
+├── src-tauri/
+│   ├── src/                # main, lib, hardware, recommend, models,
+│   │                       # jelajah, runtime, cloud, riwayat
+│   ├── binaries/           # llama-server (diunduh, tidak di-commit)
+│   ├── capabilities/
 │   ├── icons/
+│   ├── build.rs
 │   ├── Cargo.toml
 │   └── tauri.conf.json
-├── catalog/models.json      # daftar model, ukuran, RAM minimum, lisensi
-├── scripts/                 # unduh binary pendukung
-├── package.json
-├── .gitignore
-└── README.md
+├── catalog/models.json
+├── scripts/unduh-binaries.ps1
+├── logo.png
+└── package.json
 ```
 
 ## Persiapan pengembangan (Windows)
@@ -234,7 +216,7 @@ Model disimpan di folder data aplikasi pada komputer pengguna.
 ## Tahapan
 
 - [x] Kerangka Tauri dan antarmuka dari prototipe
-- [ ] Bundel Tailwind dan font agar tidak memakai CDN
+- [x] Bundel Tailwind lokal (font memakai font bawaan Windows)
 - [x] Cek spesifikasi dan rekomendasi model
 - [x] Unduh dan impor model
 - [x] Chat offline
