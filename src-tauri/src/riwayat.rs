@@ -17,6 +17,9 @@ pub struct Pesan {
     /// Nama model penjawab, kosong untuk pesan pengguna.
     #[serde(default)]
     pub model: String,
+    /// Penilaian pengguna: 1 suka, -1 tidak suka, 0 belum dinilai.
+    #[serde(default)]
+    pub suara: i8,
 }
 
 #[derive(Serialize)]
