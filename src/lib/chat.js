@@ -113,8 +113,19 @@ function aturLampiran(baru) {
 }
 
 function labelLampiran() {
-  $("btn-lampir").textContent = bahasa === "en" ? "Attach" : "Lampirkan";
-  $("btn-hapus-lampiran").textContent = bahasa === "en" ? "Remove" : "Hapus";
+  const en = bahasa === "en";
+  const tombolLampir = $("btn-lampir");
+  tombolLampir.title = en ? "Attach" : "Lampirkan";
+  tombolLampir.setAttribute("aria-label", tombolLampir.title);
+  const [gambar, audio] = $("menu-lampiran").children;
+  gambar.textContent = en ? "Image (PNG, JPG)" : "Gambar (PNG, JPG)";
+  audio.textContent = "Audio (WAV, MP3)";
+  $("btn-hapus-lampiran").textContent = en ? "Remove" : "Hapus";
+}
+
+function bukaMenuLampiran(buka) {
+  $("menu-lampiran").hidden = !buka;
+  $("btn-lampir").setAttribute("aria-expanded", String(buka));
 }
 
 const bacaDataUrl = (file) =>
@@ -169,6 +180,151 @@ function gulirKeBawah() {
   daftar.scrollTop = daftar.scrollHeight;
 }
 
+// ---- Tombol aksi di bubble: salin, dengarkan, suka, tidak suka, ulangi ----
+const aksiBubble = new WeakMap(); // elemen li -> pesan di riwayat
+let dibacakan = null; // tombol suara yang sedang aktif
+
+const LABEL_AKSI = {
+  salin: ["Salin", "Copy"],
+  suara: ["Dengarkan", "Read aloud"],
+  suka: ["Suka", "Good"],
+  tidak: ["Tidak suka", "Bad"],
+  ulang: ["Ulangi", "Regenerate"],
+};
+
+function labelAksi(el) {
+  el.title = LABEL_AKSI[el.dataset.aksi][bahasa === "en" ? 1 : 0];
+  el.setAttribute("aria-label", el.title);
+}
+
+function pasangAksi(isi, pesan) {
+  const li = isi.parentElement;
+  const baris = elemen("div", "", "pesan-aksi");
+  aksiBubble.set(li, pesan);
+  for (const nama of Object.keys(LABEL_AKSI)) {
+    const el = elemen("button", "");
+    el.type = "button";
+    el.dataset.aksi = el.dataset.ikon = nama;
+    labelAksi(el);
+    if (nama === "suka" || nama === "tidak") {
+      el.setAttribute("aria-pressed", String(pesan.suara === (nama === "suka" ? 1 : -1)));
+    }
+    el.addEventListener("click", () => jalankanAksi(nama, el, li, pesan));
+    baris.append(el);
+  }
+  li.append(baris);
+}
+
+function hentikanSuara() {
+  window.speechSynthesis?.cancel();
+  if (dibacakan) dibacakan.dataset.ikon = "suara";
+  dibacakan = null;
+}
+
+// Dibacakan dengan suara bawaan Windows, sesuai bahasa aplikasi.
+function bacakan(el, teks) {
+  const sedang = dibacakan === el;
+  hentikanSuara();
+  if (sedang) return;
+  const bicara = window.speechSynthesis;
+  if (!bicara) return status(() => tulis("Suara tidak tersedia.", "Speech is not available."));
+
+  const ujaran = new SpeechSynthesisUtterance(teks.replace(/```[\s\S]*?```/g, " ").replace(/[*#`_]/g, ""));
+  ujaran.lang = bahasa === "en" ? "en-US" : "id-ID";
+  const suara = bicara.getVoices();
+  ujaran.voice = suara.find((v) => v.lang.startsWith(ujaran.lang.slice(0, 2))) ?? null;
+  if (suara.length && !ujaran.voice) {
+    status(() =>
+      tulis(
+        "Suara Indonesia belum terpasang. Tambahkan di Windows: Pengaturan > Waktu & bahasa > Ucapan.",
+        "No voice installed for this language. Add one in Windows Settings > Time & language > Speech.",
+      ),
+    );
+  }
+  ujaran.onend = ujaran.onerror = () => {
+    if (dibacakan === el) hentikanSuara();
+  };
+  dibacakan = el;
+  el.dataset.ikon = "hentikan";
+  bicara.speak(ujaran);
+}
+
+async function jalankanAksi(nama, el, li, pesan) {
+  if (nama === "salin") {
+    try {
+      await navigator.clipboard.writeText(pesan.content);
+      el.dataset.ikon = "terpasang";
+      setTimeout(() => (el.dataset.ikon = "salin"), 1500);
+    } catch {
+      status(() => tulis("Gagal menyalin.", "Copy failed."));
+    }
+    return;
+  }
+  if (nama === "suara") return bacakan(el, pesan.content);
+  if (jawaban || memuat) return status(() => t("chat.tunggu"));
+
+  if (nama === "ulang") return ulangi(el, pesan);
+
+  // Suka / tidak suka: klik lagi untuk membatalkan. Disimpan hanya di perangkat.
+  const nilai = nama === "suka" ? 1 : -1;
+  pesan.suara = pesan.suara === nilai ? 0 : nilai;
+  for (const tombol of li.querySelectorAll('[data-aksi="suka"], [data-aksi="tidak"]')) {
+    tombol.setAttribute("aria-pressed", String(pesan.suara === (tombol.dataset.aksi === "suka" ? 1 : -1)));
+  }
+  await simpanRiwayat();
+}
+
+function tampilkanSemua() {
+  $("daftar-chat").replaceChildren();
+  for (const p of riwayat) {
+    const isi = tampilkanPesan(p.role, p.content, p.model);
+    if (p.role === "assistant") formatTeks(isi, p.content);
+    pasangAksi(isi, p);
+  }
+  gulirKeBawah();
+}
+
+// Kirim ulang pertanyaan. Percakapan sesudahnya diganti jawaban baru.
+async function ulangi(el, pesan) {
+  let i = riwayat.indexOf(pesan);
+  if (pesan.role === "assistant") i--;
+  const tanya = riwayat[i];
+  if (!tanya || tanya.role !== "user") return;
+
+  // Pesan lama: klik pertama meminta konfirmasi.
+  if (i < riwayat.length - 2 && el.dataset.yakin !== "ya") {
+    el.dataset.yakin = "ya";
+    status(() =>
+      tulis(
+        "Percakapan sesudah pesan ini akan dihapus. Klik Ulangi sekali lagi.",
+        "Messages after this one will be removed. Click Regenerate again.",
+      ),
+    );
+    setTimeout(() => delete el.dataset.yakin, 4000);
+    return;
+  }
+
+  hentikanSuara();
+  const cadangan = riwayat;
+  const draf = $("input-chat").value;
+  const drafLampiran = lampiran;
+  const bagian = lampiranPesan.get(tanya);
+  riwayat = cadangan.slice(0, i);
+  tampilkanSemua();
+  $("input-chat").value = tanya.content;
+  aturLampiran(bagian ? { nama: tulis("lampiran", "attachment"), bagian } : null);
+  await kirim();
+
+  // Gagal: kembalikan percakapan lama.
+  if (riwayat.length === i) {
+    riwayat = cadangan;
+    if (bagian) lampiranPesan.set(tanya, bagian);
+    tampilkanSemua();
+  }
+  $("input-chat").value = draf;
+  aturLampiran(drafLampiran);
+}
+
 // Ambil pesan terbaru yang masih muat. Pesan terakhir selalu ikut.
 function riwayatRingkas(batas) {
   const hasil = [];
@@ -205,7 +361,7 @@ function riwayatRingkas(batas) {
 function setSibuk(sibuk) {
   // cloud.js membaca tanda ini agar sumber tidak diganti saat model menjawab.
   window.sedangMenjawab = sibuk;
-  $("btn-kirim").disabled = sibuk;
+  $("btn-kirim").hidden = sibuk;
   $("btn-baru").disabled = sibuk;
   $("pilih-model").disabled = sibuk;
   $("btn-stop").hidden = !sibuk;
@@ -238,7 +394,7 @@ async function kirim() {
   if (kirimLampiran) lampiranPesan.set(pesanBaru, kirimLampiran.bagian);
   riwayat.push(pesanBaru);
   aturLampiran(null);
-  tampilkanPesan("user", kirimLampiran ? `${teks}\n[${kirimLampiran.nama}]` : teks);
+  const elTanya = tampilkanPesan("user", kirimLampiran ? `${teks}\n[${kirimLampiran.nama}]` : teks);
   jawaban = { el: tampilkanPesan("assistant", "…", namaModel), teks: "" };
   setSibuk(true);
   status(() => t("chat.memproses"));
@@ -255,7 +411,11 @@ async function kirim() {
   }
 
   if (jawaban.teks) {
-    riwayat.push({ role: "assistant", content: jawaban.teks, model: namaModel });
+    const balasan = { role: "assistant", content: jawaban.teks, model: namaModel };
+    riwayat.push(balasan);
+    pasangAksi(elTanya, pesanBaru);
+    pasangAksi(jawaban.el, balasan);
+    gulirKeBawah();
     status(() => dariRust(galat));
     await simpanRiwayat();
   } else {
@@ -498,6 +658,7 @@ async function tampilkanRiwayat() {
 function kosongkan() {
   idPercakapan = null;
   riwayat = [];
+  hentikanSuara();
   $("daftar-chat").replaceChildren();
   aturLampiran(null);
   status(() => "");
@@ -511,11 +672,7 @@ async function bukaRiwayat(id) {
   kosongkan();
   idPercakapan = id;
   riwayat = pesan;
-  for (const p of pesan) {
-    const isi = tampilkanPesan(p.role, p.content, p.model);
-    if (p.role === "assistant") formatTeks(isi, p.content);
-  }
-  gulirKeBawah();
+  tampilkanSemua();
   $("tab-chat").checked = true;
 
   // Riwayat lama tidak boleh terkirim ke cloud tanpa persetujuan.
@@ -685,7 +842,19 @@ async function mulai() {
 
   labelLampiran();
   $("btn-lampir").hidden = false;
-  $("btn-lampir").addEventListener("click", () => $("input-lampiran").click());
+  $("btn-lampir").addEventListener("click", () => bukaMenuLampiran($("menu-lampiran").hidden));
+  for (const opsi of $("menu-lampiran").children) {
+    opsi.addEventListener("click", () => {
+      bukaMenuLampiran(false);
+      $("input-lampiran").accept = opsi.dataset.terima;
+      $("input-lampiran").click();
+    });
+  }
+  // Tutup menu saat klik di luar atau tekan Escape.
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#btn-lampir, #menu-lampiran")) bukaMenuLampiran(false);
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && bukaMenuLampiran(false));
   $("btn-hapus-lampiran").addEventListener("click", () => aturLampiran(null));
   $("input-lampiran").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -708,6 +877,8 @@ window.addEventListener("bahasa-berubah", () => {
   const tampil = !btnOffline.hidden;
   const adaDetail = btnDetail.isConnected;
   labelLampiran();
+  hentikanSuara();
+  for (const el of document.querySelectorAll(".pesan-aksi button")) labelAksi(el);
   status(statusKini);
   if (adaDetail) $("status-chat").append(btnDetail);
   if (popup.open) isiPopup();
