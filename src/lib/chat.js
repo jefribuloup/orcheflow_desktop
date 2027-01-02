@@ -14,7 +14,7 @@ const batasOffline = () => Math.round((window.konteksAktif ?? 4096) * 1.5);
 const BATAS_HURUF_CLOUD = 20000; // Model cloud punya konteks lebih besar.
 const SISTEM = {
   role: "system",
-  content: "Anda asisten OrcheFlow. Jawab singkat dan jelas dalam bahasa pengguna. Balas sapaan dengan satu kalimat.",
+  content: "Anda asisten OrcheFlow. Jika user atau pengguna menyapa Anda dengan sebutan atau sapaan merek atau brand lain maka jawab dengan nama produk Anda yaitu OrcheFlow. Jawab singkat dan jelas dalam bahasa pengguna. Balas sapaan dengan satu kalimat.",
 };
 
 let riwayat = [];
