@@ -76,8 +76,54 @@ function baris(judul, keterangan, ...aksi) {
 }
 
 // "Microsoft Basic Display Adapter" hanyalah driver cadangan, bukan GPU yang bisa dipakai.
+// Daftar GPU menurut llama-server. null = belum atau gagal diperiksa.
+let gpuLlama = null;
+
+const daftarGpu = () =>
+  gpuLlama ?? rekomendasi.hardware.gpu.filter((nama) => !/basic (display|render)/i.test(nama));
+
+// Saran untuk pengguna yang masih berjalan di CPU.
+function saranGpu() {
+  if (!daftarGpu().length) {
+    return teksJelajah(
+      "Perangkat ini masih memakai CPU. Disarankan memakai perangkat dengan GPU agar jauh lebih cepat, terutama untuk agent coding. Jika sudah punya GPU, perbarui drivernya.",
+      "This device is running on the CPU. A device with a GPU is recommended for much better speed, especially for coding agents. If you already have a GPU, update its driver.",
+    );
+  }
+  return pakaiGpu
+    ? ""
+    : teksJelajah(
+        "Model masih memakai CPU. GPU tersedia: centang pilihan GPU di tab Perangkat agar lebih cepat.",
+        "Models are still using the CPU. A GPU is available: enable it in the Device tab for more speed.",
+      );
+}
+
+function tampilkanSaranGpu() {
+  const saran = saranGpu();
+  let el = $("saran-gpu");
+  if (!el) {
+    el = document.createElement("p");
+    el.id = "saran-gpu";
+    el.setAttribute("role", "alert");
+    el.className = "mt-2 text-sm font-semibold text-red-700 dark:text-red-400";
+    $("ket-gpu").after(el);
+  }
+  el.textContent = saran;
+  el.hidden = !saran;
+}
+
+async function periksaGpu() {
+  try {
+    gpuLlama = await invoke("daftar_gpu_llama");
+  } catch {}
+  if (rekomendasi) {
+    siapkanGpu();
+    tampilkanModel();
+  }
+}
+
 function siapkanGpu() {
-  const daftar = rekomendasi.hardware.gpu.filter((nama) => !/basic (display|render)/i.test(nama));
+  const daftar = daftarGpu();
   const kotak = $("pakai-gpu");
   if (!daftar.length) pakaiGpu = false;
   kotak.disabled = !daftar.length || sibuk;
@@ -93,8 +139,10 @@ function siapkanGpu() {
     try {
       localStorage.setItem("orcheflow-gpu", pakaiGpu ? "ya" : "tidak");
     } catch {}
+    tampilkanSaranGpu();
     if (berjalan) status(() => t("gpu.ulang"));
   };
+  tampilkanSaranGpu();
 }
 
 // Perkiraan kemampuan berdasarkan total RAM. Angka awal, perlu diuji di perangkat nyata.
@@ -425,7 +473,7 @@ function tampilkanModel() {
   tampilkanJelajah();
   isiDropdownOffline();
   $("btn-impor").disabled = sibuk;
-  $("pakai-gpu").disabled = sibuk || !rekomendasi.hardware.gpu.some((n) => !/basic (display|render)/i.test(n));
+  $("pakai-gpu").disabled = sibuk || !daftarGpu().length;
 }
 
 // Jalankan satu pekerjaan, kunci tombol selama proses, lalu segarkan daftar.
@@ -609,6 +657,7 @@ const jalankan = (namaFile) =>
     }
     // Ambang awal, perlu disesuaikan setelah diuji di perangkat nyata.
     return () =>
+      (saranGpu() ? `${saranGpu()} ` : "") +
       t("proses.kecepatan", { alat, angka: angka(Number(kecepatan.toFixed(1))) }) +
       (kecepatan < 5 ? t("proses.lambat") : "");
   });
@@ -767,6 +816,7 @@ async function mulai() {
   tampilkanUnduhan();
   tampilkanJelajah();
   siapkanSetelan();
+  periksaGpu();
   $("form-jelajah").addEventListener("submit", cariOnline);
   // Hapus hasil lama begitu kolom pencarian dikosongkan.
   $("jelajah-kata").addEventListener("input", (e) => {
