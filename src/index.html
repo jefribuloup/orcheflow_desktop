@@ -178,18 +178,17 @@
         <ul id="daftar-cloud"></ul>
       </section>
 
-      <!-- Agent coding. Teks dua bahasa dan tombolnya diatur lib/app.js. -->
+      <!-- Agent coding. Teks dua bahasa dan daftarnya diisi lib/app.js. -->
       <section class="halaman v-apps" aria-labelledby="judul-apps">
         <h2 id="judul-apps">Apps</h2>
-        <p id="catatan-apps" class="catatan mt-1">Jalankan agent coding dengan model di perangkat. Butuh model yang mendukung pemanggilan alat dan konteks minimal 32.768.</p>
 
-        <div class="mt-4 flex items-center justify-between gap-4 rounded-xl border border-garis px-4 py-3 dark:border-white/10">
-          <div class="min-w-0">
-            <p class="font-medium">OpenCode</p>
-            <p id="ket-opencode" class="text-sm opacity-70">Memeriksa…</p>
-          </div>
-          <button id="btn-jalankan-opencode" type="button" data-ikon="jalankan" class="tombol" disabled>Jalankan</button>
+        <div id="sumber-apps" class="saklar mt-3 max-w-sm" role="group">
+          <button type="button" data-sumber="offline" aria-pressed="true">Offline</button>
+          <button type="button" data-sumber="online" aria-pressed="false">Online</button>
         </div>
+
+        <p id="catatan-apps" class="catatan mt-2"></p>
+        <ul id="daftar-apps" class="mt-3 grid gap-2"></ul>
         <p id="apps-status" role="status" class="catatan mt-2"></p>
       </section>
 
