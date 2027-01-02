@@ -66,10 +66,18 @@ const tersaring = () => (cekGratis.checked ? daftar.filter(gratis) : daftar);
 function tampilkanInfo() {
   const penyedia = $("cloud-penyedia").value;
   infoBiaya.textContent = pilih(
-    "Ingin memakai model berbayar? Silakan gunakan API key Anda sendiri. Kami tidak menyediakan API key, dan biaya ditagih langsung oleh penyedia kepada Anda.",
-    "Want to use paid models? Bring your own API key. We do not provide API keys, and the provider bills you directly.",
+    "Sebagai tahap awal pengembangan, akses model berbayar saat ini menggunakan sistem Bring Your Own Key (API key pribadi dengan tagihan langsung ke penyedia). Dukungan Anda sangat berarti membantu kami mewujudkan fitur paket API bawaan di masa depan.",
+    "In this early stage of development, paid models use a Bring Your Own Key system (your personal API key, billed directly by the provider). Your support means a lot and helps us bring built-in API plans in the future.",
   );
-  infoKunci.textContent = pilih("Buat API key di: ", "Create an API key at: ") + HALAMAN_KUNCI[penyedia];
+
+  // Tautan dibuka di browser bawaan lewat Rust, bukan di dalam aplikasi.
+  const tautan = buat("button", "cursor-pointer break-all text-left font-semibold underline");
+  tautan.type = "button";
+  tautan.textContent = HALAMAN_KUNCI[penyedia];
+  tautan.addEventListener("click", () =>
+    invoke("buka_halaman_kunci", { penyedia }).catch((e) => status(() => dariRust(e))),
+  );
+  infoKunci.replaceChildren(pilih("Buat API key di: ", "Create an API key at: "), tautan);
   teksGratis.textContent =
     penyedia === "gemini"
       ? pilih("Gratis saja (perkiraan, cek halaman harga Google)", "Free only (estimate, check Google pricing)")
