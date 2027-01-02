@@ -142,6 +142,10 @@ const KAMUS = {
 
 // Teks dari backend Rust (berbahasa Indonesia) yang diterjemahkan di sini.
 const DARI_RUST = [
+  [/^Aplikasi tidak dikenal$/, "Unknown app"],
+  [/^Pemeriksaan aplikasi terlalu lama$/, "Checking the app took too long"],
+  [/^Isi API key dan pilih model di menu Cloud dulu$/, "Enter your API key and choose a model in Cloud first"],
+  [/^(opencode|aider|goose|qwen) tidak bisa dijalankan: (.*)$/, "Could not start $1: $2"],
   [/^Model ini sedang diunduh$/, "This model is already downloading"],
   [/^Maksimal 3 unduhan sekaligus$/, "Up to 3 downloads at a time"],
   [/^Butuh RAM (.+) GB, perangkat ini (.+) GB\.$/, "Needs $1 GB RAM, this device has $2 GB."],
