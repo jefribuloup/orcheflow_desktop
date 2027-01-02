@@ -11,6 +11,9 @@ use tauri::{AppHandle, Emitter};
 
 static BATALKAN: AtomicBool = AtomicBool::new(false);
 
+// Berapa kali jawaban yang terpotong disambung otomatis.
+const MAKS_SAMBUNG: usize = 3;
+
 // Alamat dikunci di sini agar API key tidak bisa dikirim ke server lain.
 fn alamat(penyedia: &str) -> Result<&'static str, String> {
     match penyedia {
@@ -116,51 +119,105 @@ pub async fn kirim_pesan_cloud(
 ) -> Result<(), String> {
     BATALKAN.store(false, Ordering::SeqCst);
 
-    let respons = reqwest::Client::new()
-        .post(format!("{}/chat/completions", alamat(&penyedia)?))
-        .bearer_auth(kunci.trim())
-        .json(&json!({
-            "model": model,
-            "messages": pesan,
-            "stream": true,
-            "max_tokens": 1024
-        }))
-        .send()
-        .await
-        .map_err(|e| format!("Gagal terhubung: {e}"))?;
-    if !respons.status().is_success() {
-        return Err(pesan_galat(respons.status()));
-    }
+    let klien = reqwest::Client::new();
+    let url = format!("{}/chat/completions", alamat(&penyedia)?);
+    let batas = if penyedia == "nvidia" { 4096 } else { 8192 };
+    let mut pesan = pesan;
 
-    // Dikumpulkan sebagai byte agar karakter UTF-8 tidak terpotong.
-    let mut aliran = respons.bytes_stream();
-    let mut penampung: Vec<u8> = Vec::new();
-
-    while let Some(potongan) = aliran.next().await {
-        if BATALKAN.load(Ordering::SeqCst) {
-            break;
+    for putaran in 0..=MAKS_SAMBUNG {
+        let respons = klien
+            .post(&url)
+            .bearer_auth(kunci.trim())
+            .json(&json!({
+                "model": model,
+                "messages": pesan,
+                "stream": true,
+                "max_tokens": batas
+            }))
+            .send()
+            .await
+            .map_err(|e| format!("Gagal terhubung: {e}"))?;
+        if !respons.status().is_success() {
+            return Err(pesan_galat(respons.status()));
         }
-        penampung.extend_from_slice(&potongan.map_err(|e| format!("Koneksi terputus: {e}"))?);
 
-        while let Some(akhir) = penampung.iter().position(|&b| b == b'\n') {
-            let baris: Vec<u8> = penampung.drain(..=akhir).collect();
-            let baris = String::from_utf8_lossy(&baris);
-            let Some(data) = baris.trim().strip_prefix("data:") else {
-                continue;
-            };
-            let data = data.trim();
-            if data == "[DONE]" {
+        // Dikumpulkan sebagai byte agar karakter UTF-8 tidak terpotong.
+        let mut aliran = respons.bytes_stream();
+        let mut penampung: Vec<u8> = Vec::new();
+        let mut jawaban = String::new();
+        let mut dikirim = 0;
+        let mut terpotong = false;
+
+        let mut tuntas = false;
+
+        while let Some(potongan) = aliran.next().await {
+            if BATALKAN.load(Ordering::SeqCst) {
                 return Ok(());
             }
-            let Ok(nilai) = serde_json::from_str::<Value>(data) else {
-                continue;
-            };
-            if let Some(teks) = nilai["choices"][0]["delta"]["content"].as_str() {
-                app.emit("potongan-chat", teks).map_err(|e| e.to_string())?;
+            penampung.extend_from_slice(&potongan.map_err(|e| format!("Koneksi terputus: {e}"))?);
+
+            while let Some(akhir) = penampung.iter().position(|&b| b == b'\n') {
+                let baris: Vec<u8> = penampung.drain(..=akhir).collect();
+                let baris = String::from_utf8_lossy(&baris);
+                let Some(data) = baris.trim().strip_prefix("data:") else {
+                    continue;
+                };
+                if data.trim() == "[DONE]" {
+                    tuntas = true;
+                    break;
+                }
+                let Ok(nilai) = serde_json::from_str::<Value>(data.trim()) else {
+                    continue;
+                };
+                let pilihan = &nilai["choices"][0];
+                if pilihan["finish_reason"] == "length" {
+                    terpotong = true;
+                }
+                let Some(teks) = pilihan["delta"]["content"].as_str() else {
+                    continue;
+                };
+                jawaban.push_str(teks);
+                // Sambungan: jangan teruskan blok berpikir yang muncul lagi di tengah jawaban.
+                let bersih = if putaran == 0 { jawaban.as_str() } else { tanpa_pikiran(&jawaban) };
+                if bersih.len() > dikirim {
+                    app.emit("potongan-chat", &bersih[dikirim..]).map_err(|e| e.to_string())?;
+                    dikirim = bersih.len();
+                }
+            }
+            if tuntas {
+                break;
             }
         }
+
+        // Selesai, atau tidak ada kemajuan yang bisa disambung.
+        if !terpotong || tanpa_pikiran(&jawaban).is_empty() {
+            break;
+        }
+        pesan.push(json!({ "role": "assistant", "content": tanpa_pikiran(&jawaban) }));
+        pesan.push(json!({
+            "role": "user",
+            "content": "Lanjutkan jawaban tepat dari kata terakhir, tanpa pembuka dan tanpa mengulang."
+        }));
     }
     Ok(())
+}
+
+// Jawaban tanpa blok berpikir di awal. Kosong selama bloknya belum ditutup.
+fn tanpa_pikiran(teks: &str) -> &str {
+    let awal = teks.trim_start();
+    for (buka, tutup) in [
+        ("<thought>", "</thought>"),
+        ("<think>", "</think>"),
+        ("<thinking>", "</thinking>"),
+    ] {
+        if awal.starts_with(buka) {
+            return awal.find(tutup).map_or("", |i| awal[i + tutup.len()..].trim_start());
+        }
+        if buka.starts_with(awal) {
+            return "";
+        }
+    }
+    teks
 }
 
 #[tauri::command]
