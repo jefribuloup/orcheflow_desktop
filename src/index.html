@@ -130,9 +130,17 @@
         <form id="form-chat">
           <label for="input-chat" class="sr-only" data-i18n="chat.pesan">Pesan</label>
           <textarea id="input-chat" rows="2" required placeholder="Tulis pesan, Enter untuk kirim" data-i18n-placeholder="chat.tulis"></textarea>
-          <button id="btn-lampir" type="button" class="tombol" hidden>Lampirkan</button>
-          <button id="btn-stop" data-ikon="hentikan" type="button" class="tombol" hidden data-i18n="chat.berhenti">Berhenti</button>
-          <button id="btn-kirim" data-ikon="kirim" type="submit" class="tombol" data-i18n="chat.kirim">Kirim</button>
+          <!-- Menu pilihan lampiran dibuka oleh lib/chat.js. -->
+          <div class="relative shrink-0">
+            <button id="btn-lampir" type="button" data-ikon="lampir" class="tombol tombol-ikon" aria-haspopup="true" aria-expanded="false" hidden></button>
+            <div id="menu-lampiran" class="menu-lampiran" hidden>
+              <button type="button" data-terima="image/png,image/jpeg" data-ikon="gambar"></button>
+              <button type="button" data-terima="audio/wav,audio/mpeg" data-ikon="audio"></button>
+            </div>
+          </div>
+          <!-- Satu tempat: Kirim dan Berhenti tampil bergantian. -->
+          <button id="btn-stop" data-ikon="hentikan" type="button" class="tombol tombol-ikon" hidden data-i18n-title="chat.berhenti"></button>
+          <button id="btn-kirim" data-ikon="kirim" type="submit" class="tombol tombol-ikon" data-i18n-title="chat.kirim"></button>
         </form>
       </section>
 
