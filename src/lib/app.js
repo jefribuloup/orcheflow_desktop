@@ -564,7 +564,19 @@ function barisOnline(m, nama) {
   else if (!diskCukup) label = t("tombol.disk_penuh");
   else if (!navigator.onLine) label = t("tombol.perlu_internet");
 
-  const btn = tombol(label, () => unduhOnline(m));
+  const btn = tombol(label, (el) => {
+    // Model yang tidak cocok perlu dua kali klik, sama seperti di Katalog.
+    if (m.status === "tidak_cocok" && el.dataset.yakin !== "ya") {
+      el.dataset.yakin = "ya";
+      el.textContent = t("tombol.tetap_unduh");
+      setTimeout(() => {
+        el.dataset.yakin = "";
+        el.textContent = t("tombol.unduh");
+      }, 4000);
+      return;
+    }
+    unduhOnline(m);
+  });
   btn.disabled = ada || !navigator.onLine || !diskCukup || penuh();
   tandaiUnduh(btn, m.file);
 
@@ -583,6 +595,9 @@ function barisOnline(m, nama) {
       ),
     ),
   );
+  if (m.status === "tidak_cocok" && diskCukup) {
+    li.firstElementChild.append(buat("p", t("model.risiko"), "text-sm opacity-70"));
+  }
   return li;
 }
 
@@ -619,9 +634,10 @@ async function cariOnline(peristiwa) {
   try {
     hasilOnline = await invoke("cari_model_online", { kata });
     const n = hasilOnline.length;
+    const muat = hasilOnline.filter((m) => m.status !== "tidak_cocok").length;
     statusJelajah(() =>
       n
-        ? teksJelajah(`${n} model cocok untuk perangkat ini.`, `${n} models fit this device.`)
+        ? teksJelajah(`${n} model ditemukan, ${muat} cocok untuk perangkat ini.`, `${n} models found, ${muat} fit this device.`)
         : teksJelajah("Tidak ada model yang cocok. Coba kata kunci lain.", "No matching models. Try another keyword."),
     );
   } catch (e) {
@@ -914,6 +930,9 @@ async function ubahLokasi(folder) {
     // Aplikasi gagal memuat karena folder lama: muat ulang.
     if (!rekomendasi) return location.reload();
     terpasang = await invoke("daftar_model");
+    // Sisa disk mengikuti drive folder yang baru.
+    rekomendasi = await invoke("rekomendasi_model");
+    tampilkanPerangkat();
   } catch (e) {
     statusLokasi(dariRust(e));
   } finally {
